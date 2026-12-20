@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    [main, analogizer, analogizer-v2]
+    branches: [main, analogizer, analogizer-v2]
     tags: ['v*']
     paths-ignore: ['**.md']
   pull_request:
