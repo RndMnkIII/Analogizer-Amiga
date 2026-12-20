@@ -32,7 +32,7 @@ jobs:
         run: |
           rpt=src/fpga/output_files/ap_core.map.rpt
           test -f "$rpt"
-          n=$(grep -n "Resource Utilization by Entity" "$rpt" | head -1 | cut -d: -f1)
+          n=$(grep -n "^; Analysis & Synthesis Resource Utilization by Entity" "$rpt" | head -1 | cut -d: -f1)
           echo "SYNTH-REPORT-BEGIN"
-          sed -n "$((n-1)),$((n+400))p" "$rpt" | cut -c1-200
+          sed -n "$((n-1)),$((n+160))p" "$rpt" | cut -c1-200
           echo "SYNTH-REPORT-END"
