@@ -1791,17 +1791,7 @@ openFPGA_Pocket_Analogizer #(
 	.o_mouse_dx               (snac_mouse_dx),
 	.o_mouse_dy               (snac_mouse_dy),
 	.o_mouse_dz               (snac_mouse_dz),
-	.o_mouse_ready            (snac_mouse_ready),
-	//GunCon: not used by this core
-	.i_gun_ena                (1'b0),
-	.i_gun_poll_tgl           (1'b0),
-	.o_gun_done_tgl           (),
-	.o_gun_ok                 (),
-	.o_gun_id                 (),
-	.o_gun_port               (),
-	.o_gun_btn                (),
-	.o_gun_x                  (),
-	.o_gun_y                  ()
+	.o_mouse_ready            (snac_mouse_ready)
 );
 
 //------------------------------------------------------------------------------

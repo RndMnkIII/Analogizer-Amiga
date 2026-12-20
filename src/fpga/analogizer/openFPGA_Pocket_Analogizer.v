@@ -165,17 +165,7 @@ module openFPGA_Pocket_Analogizer #(parameter MASTER_CLK_FREQ=50_000_000, parame
     output wire signed [8:0] o_mouse_dx,
     output wire signed [8:0] o_mouse_dy,
     output wire signed [4:0] o_mouse_dz,
-    output wire              o_mouse_ready,
-    //GunCon (prueba de la pistola, ver guncon_sio.sv)
-    input  wire              i_gun_ena,
-    input  wire              i_gun_poll_tgl,
-    output wire              o_gun_done_tgl,
-    output wire              o_gun_ok,
-    output wire [7:0]        o_gun_id,
-    output wire              o_gun_port,
-    output wire [15:0]       o_gun_btn,
-    output wire [15:0]       o_gun_x,
-    output wire [15:0]       o_gun_y
+    output wire              o_mouse_ready
 );
 
 	//Configuration file dat
@@ -315,18 +305,7 @@ assign analogizer_osd_out        = analogizer_osd_out2;
 		.o_mouse_dx   (o_mouse_dx),
 		.o_mouse_dy   (o_mouse_dy),
 		.o_mouse_dz   (o_mouse_dz),
-		.o_mouse_ready(o_mouse_ready),
-
-		//GunCon
-		.i_gun_ena      (i_gun_ena),
-		.i_gun_poll_tgl (i_gun_poll_tgl),
-		.o_gun_done_tgl (o_gun_done_tgl),
-		.o_gun_ok       (o_gun_ok),
-		.o_gun_id       (o_gun_id),
-		.o_gun_port     (o_gun_port),
-		.o_gun_btn      (o_gun_btn),
-		.o_gun_x        (o_gun_x),
-		.o_gun_y        (o_gun_y)
+		.o_mouse_ready(o_mouse_ready)
 	);
 
 //---------------------------------------------------------------------
