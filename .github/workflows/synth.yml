@@ -1,0 +1,38 @@
+name: Synth report
+
+# Quick synthesis only (about 4 minutes): prints the resource usage per module,
+# to see what takes the logic. Runs when synth.trigger is touched in a push to
+# analogizer-v2, or by hand.
+on:
+  push:
+    branches: [analogizer-v2]
+    paths: ['synth.trigger']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  QUARTUS_IMAGE: raetro/quartus:21.1
+
+jobs:
+  synth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Analysis and synthesis
+        run: |
+          docker run --rm -v "$PWD:/build" -w /build/src/fpga "$QUARTUS_IMAGE" \
+            quartus_map ap_core
+
+      - name: Resource usage per module
+        if: always()
+        run: |
+          rpt=src/fpga/output_files/ap_core.map.rpt
+          test -f "$rpt"
+          n=$(grep -n "Resource Utilization by Entity" "$rpt" | head -1 | cut -d: -f1)
+          echo "SYNTH-REPORT-BEGIN"
+          sed -n "$((n-1)),$((n+400))p" "$rpt" | cut -c1-200
+          echo "SYNTH-REPORT-END"
