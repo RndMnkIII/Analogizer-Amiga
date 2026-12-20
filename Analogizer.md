@@ -9,7 +9,7 @@ This edition adds:
 
 * **Analog video** through the Analogizer adapter: RGBS, RGsB, YPbPr, Y/C
   (NTSC/PAL, follows the Amiga video mode), and an SVGA scandoubler with
-  scanlines 25/50/75 % and HQ2x.
+  scanlines 0/25/50 % (no HQ2x: removed to make the design fit the FPGA).
 * **SNAC game pads**: DB15 (2 players), NES, SNES, PC Engine and PSX pads.
 * **PS/2 keyboard and mouse** on the SNAC port (needs the PS/2 SNAC adapter),
   optionally with a NES / SNES (1 pad) or DB15 (2 pads) adapter chained on the
@@ -29,7 +29,7 @@ address `0xF7000000`), written with the Analogizer Toolbox / Configurator. One
 |---------|---------|
 | `[4:0]` | SNAC type (table below) |
 | `[9:6]` | Pad assignment: 0 SNAC P1 -> Pocket P1, 1 SNAC P1 -> Pocket P2, 2 P1->P1 and P2->P2, 3 swapped |
-| `[13:10]` | Video: 0 RGBS, 1 RGsB, 2 YPbPr, 3 Y/C (NTSC or PAL, follows the Amiga video mode), 4 Y/C forced PAL, 5..9 scandoubler (0 / 25 / 50 / 75 % scanlines, HQ2x) |
+| `[13:10]` | Video: 0 RGBS, 1 RGsB, 2 YPbPr, 3 Y/C (NTSC or PAL, follows the Amiga video mode), 4 Y/C forced PAL, 5 / 6 / 7 SVGA scandoubler with 0 / 25 / 50 % scanlines (8 and 9, the old 75 % and HQ2x values, give 50 %) |
 | `[14]`  | Blank the Pocket screen |
 | `[15]`  | OSD also on the analog output |
 

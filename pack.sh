@@ -12,7 +12,7 @@ OUT="$ROOT/release"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 cp -r "$ROOT/dist/Assets" "$ROOT/dist/Cores" "$ROOT/dist/Settings" "$OUT/"
-cp -r "$ROOT/dist/platforms" "$OUT/Platforms"
+cp -r "$ROOT/dist/Platforms" "$OUT/Platforms"
 # an empty folder does not survive some unzip tools (phones mostly): give it a file
 echo "The Analogizer Configurator / Toolbox saves analogizer.bin in this folder. Keep it." > "$OUT/Assets/analogizer/common/Analogizer.txt"
 python3 -I - "$RBF" "$OUT/Cores/$CORE/bitstream.rbf_r" <<'PY'

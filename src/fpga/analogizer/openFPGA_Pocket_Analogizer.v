@@ -240,9 +240,12 @@ module openFPGA_Pocket_Analogizer #(parameter MASTER_CLK_FREQ=50_000_000, parame
 
   wire conf_AB = (snac_game_cont_type >= 5'd16);
 
-  //0 disable, 1 scanlines 25%, 2 scanlines 50%, 3 scanlines 75%, 4 hq2x
+  //SVGA scandoubler: 0 = no scanlines, 1 = scanlines 25%, 2 = scanlines 50%.
+  //The 75% scanlines and HQ2x modes were removed to save logic; the config
+  //values 8 and 9 that used to select them now give 50% scanlines.
   always @(posedge i_clk) begin
-	if(analogizer_video_type >= 4'd5) SC_fx <= analogizer_video_type - 4'd5;
+	if(analogizer_video_type >= 4'd8)      SC_fx <= 3'd2;
+	else if(analogizer_video_type >= 4'd5) SC_fx <= analogizer_video_type - 4'd5;
 end
 
 reg       analogizer_ena;
@@ -457,10 +460,9 @@ end
 	);
 
 	wire ce_pix_Sd ;
-	scandoubler_2 #(.LENGTH(LINE_LENGTH), .HALF_DEPTH(0)) sd
+	scandoubler_2 #(.LENGTH(LINE_LENGTH)) sd
 	(
 		.clk_vid(i_clk),
-		.hq2x(SC_fx[2]),
 
 		.ce_pix(CE),
 		.hs_in(HS),

@@ -19,11 +19,10 @@
 
 // TODO: Delay vsync one line
 
-module scandoubler_2 #(parameter LENGTH, parameter HALF_DEPTH)
+module scandoubler_2 #(parameter LENGTH)
 (
 	// system interface
 	input             clk_vid,
-	input             hq2x,
 
 	// shifter video interface
 	input             ce_pix,
@@ -45,7 +44,7 @@ module scandoubler_2 #(parameter LENGTH, parameter HALF_DEPTH)
 	output [DWIDTH:0] b_out
 );
 
-localparam DWIDTH = HALF_DEPTH ? 3 : 7;
+localparam DWIDTH = 7;
 
 reg  [7:0] pix_len = 0;
 wire [7:0] pl = pix_len + 1'b1;
@@ -99,13 +98,16 @@ always @(posedge clk_vid) begin
 	end
 end
 
-Hq2x #(.LENGTH(LENGTH), .HALF_DEPTH(HALF_DEPTH)) Hq2x
+reg ce_x4o, ce_x2o;
+reg [1:0] sd_line;
+reg [8:0] hbo;
+
+Dbl2x #(.LENGTH(LENGTH)) Dbl2x
 (
 	.clk(clk_vid),
 
 	.ce_in(ce_x4i),
 	.inputpixel({b_d,g_d,r_d}),
-	.disable_hq2x(~hq2x),
 	.reset_frame(vb_in),
 	.reset_line(req_line_reset),
 
@@ -118,7 +120,6 @@ Hq2x #(.LENGTH(LENGTH), .HALF_DEPTH(HALF_DEPTH)) Hq2x
 reg  [7:0] pix_out_cnt = 0;
 wire [7:0] pc_out = pix_out_cnt + 1'b1;
 
-reg ce_x4o, ce_x2o;
 always @(posedge clk_vid) begin
 	reg hs;
 
@@ -139,10 +140,8 @@ always @(posedge clk_vid) begin
 	end
 end
 
-reg [1:0] sd_line;
 reg [3:0] vbo;
 reg [3:0] vso;
-reg [8:0] hbo;
 always @(posedge clk_vid) begin
 
 	reg [31:0] hcnt;
@@ -200,9 +199,9 @@ always @(posedge clk_vid) begin
 end
 
 assign vs_out = vso[3];
-assign ce_pix_out = hq2x ? ce_x4o : ce_x2o;
+assign ce_pix_out = ce_x2o;
 
-//Compensate picture shift after HQ2x
+//Compensate picture shift of the line doubler pipeline
 assign vb_out = vbo[3];
 assign hb_out = hbo[6];
 
