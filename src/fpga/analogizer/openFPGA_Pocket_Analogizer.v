@@ -123,12 +123,6 @@ module openFPGA_Pocket_Analogizer #(parameter MASTER_CLK_FREQ=50_000_000, parame
 	output wire [31:0] p2_joy_state,
     output wire [15:0] p3_btn_state,
     output wire [15:0] p4_btn_state,
-	//PSX rumble interface joy1, joy2
-    input [1:0] i_VIB_SW1,  //  Vibration SW  VIB_SW[0] Small Moter OFF 0:ON  1:
-                                //VIB_SW[1] Bic Moter   OFF 0:ON  1(Dualshook Only)
-	input [7:0] i_VIB_DAT1,  //  Vibration(Bic Moter)Data   8'H00-8'HFF (Dualshook Only)
-    input [1:0] i_VIB_SW2,
-	input [7:0] i_VIB_DAT2,
 	//
 	output wire busy,
 	//Pocket Analogizer IO interface to the cartridge port
@@ -145,8 +139,6 @@ module openFPGA_Pocket_Analogizer #(parameter MASTER_CLK_FREQ=50_000_000, parame
 	output  wire            cart_pin30_pwroff_reset,
 	inout   wire            cart_tran_pin31,
 	output  wire            cart_tran_pin31_dir,
-    //debug
-	output wire [3:0] DBG_TX,
     output wire o_stb,
 	//PS/2 Keyboard SNAC interface decoded
     output wire       o_ps2_code_new,
@@ -220,7 +212,7 @@ module openFPGA_Pocket_Analogizer #(parameter MASTER_CLK_FREQ=50_000_000, parame
 	i_busyrr		      <= analogizer_config_s[31];
   end
 
-  wire conf_AB = (snac_game_cont_type >= 5'd16);
+  wire conf_AB = 1'b0; //conf. B was only used by the PSX pad (removed)
 
   //SVGA scandoubler: 0 = no scanlines, 1 = scanlines 25%, 2 = scanlines 50%.
   //The 75% scanlines and HQ2x modes were removed to save logic; the config
@@ -270,7 +262,6 @@ assign analogizer_osd_out        = analogizer_osd_out2;
 		.p2_joy_state(p2_joy_state),
 		.p3_btn_state(p3_btn_state),
 		.p4_btn_state(p4_btn_state),
-		.i_VIB_SW1(i_VIB_SW1), .i_VIB_DAT1(i_VIB_DAT1), .i_VIB_SW2(i_VIB_SW2), .i_VIB_DAT2(i_VIB_DAT2),
 		.busy(),
 		//SNAC Pocket cartridge port interface (see graph above)
 		.CART_BK0_OUT(CART_BK0_OUT),
@@ -283,8 +274,6 @@ assign analogizer_osd_out        = analogizer_osd_out2;
 		.CART_PIN31_OUT(CART_PIN31_OUT),
 		.CART_PIN31_IN(CART_PIN31_IN),
 		.CART_PIN31_DIR(CART_PIN31_DIR),
-		//debug
-		.DBG_TX(DBG_TX),
     	.o_stb(o_stb),
 
 		//PS/2 Keyboard SNAC: scancodes

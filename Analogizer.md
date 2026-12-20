@@ -10,7 +10,7 @@ This edition adds:
 * **Analog video** through the Analogizer adapter: RGBS, RGsB, YPbPr, Y/C
   (NTSC/PAL, follows the Amiga video mode), and an SVGA scandoubler with
   scanlines 0/25/50 % (no HQ2x: removed to make the design fit the FPGA).
-* **SNAC game pads**: DB15 (2 players), NES, SNES, PC Engine and PSX pads.
+* **SNAC game pads**: DB15 (2 players), NES, SNES and PC Engine pads (no PSX, GunCon or N64: removed to make the design fit the FPGA).
 * **PS/2 keyboard and mouse** on the SNAC port (needs the PS/2 SNAC adapter),
   optionally with a NES / SNES (1 pad) or DB15 (2 pads) adapter chained on the
   adapter's pass-thru connector.
@@ -43,7 +43,6 @@ SNAC types (PS/2 ones in bold):
 | **0x0D** | **PS/2 keyboard + mouse, SNES pad (1 player)** |
 | **0x0E** | **PS/2 keyboard + mouse, DB15 (2 players)** |
 | **0x0F** | **PS/2 keyboard + mouse, no pad** (the Pocket's own controls stay active) |
-| 0x10..0x13 | PSX pad / analog pad |
 
 ## PS/2 SNAC adapter
 

@@ -79,12 +79,6 @@ module openFPGA_Pocket_Analogizer_SNAC #(parameter MASTER_CLK_FREQ=50_000_000)
     input wire i_rst, //Core general reset
     input wire conf_AB, //0 conf. A(default), 1 conf. B (see graph above)
     input wire [4:0] game_cont_type, //0-15 Conf. A, 16-31 Conf. B
-        //PSX rumble interface joy1, joy2
-    input [1:0] i_VIB_SW1,  //  Vibration SW  VIB_SW[0] Small Moter OFF 0:ON  1:
-                                //VIB_SW[1] Bic Moter   OFF 0:ON  1(Dualshook Only)
-	input [7:0] i_VIB_DAT1,  //  Vibration(Bic Moter)Data   8'H00-8'HFF (Dualshook Only)
-    input [1:0] i_VIB_SW2,
-	input [7:0] i_VIB_DAT2,
     output reg [15:0] p1_btn_state,
     output reg [31:0] p1_joy_state,
     output reg [15:0] p2_btn_state,
@@ -103,8 +97,6 @@ module openFPGA_Pocket_Analogizer_SNAC #(parameter MASTER_CLK_FREQ=50_000_000)
     output reg CART_PIN31_OUT,
     input  wire CART_PIN31_IN,
     output reg CART_PIN31_DIR,
-    //debug
-    output wire [3:0] DBG_TX,
     output wire o_stb,
 
     //PS/2 Keyboard interface decoded
@@ -143,10 +135,6 @@ module openFPGA_Pocket_Analogizer_SNAC #(parameter MASTER_CLK_FREQ=50_000_000)
     localparam serlatch_normal_polling_freq    =   200_000; //  200_000 / 25 =  8K samples/sec DB15    200_000 / 18 = 11.11K samples/sec NES/SNES
     localparam serlatch_fast_polling_freq      =   400_000; //  400_000 / 25 = 16K samples/sec DB15    400_000 / 18 = 22.22K samples/sec NES/SNES
 
-    localparam psx_normal_polling_freq = 125_000;
-    localparam psx_fast_polling_freq = 250_000;
-        localparam psx_ultra_fast_polling_freq = 500_000;
-    localparam psx_multitap_polling_freq = 1_000_000;
 
     localparam uart_dbg_freq = 1_000_000; //115_200 * 16;
     localparam [64:0] uart_dbg_pstep_   = ((MAX_INT / (MASTER_CLK_FREQ / 1000)) * uart_dbg_freq * 2) / 1000;
@@ -159,14 +147,6 @@ module openFPGA_Pocket_Analogizer_SNAC #(parameter MASTER_CLK_FREQ=50_000_000)
     localparam [64:0] pce_fast_pstep_   = ((MAX_INT / (MASTER_CLK_FREQ / 1000)) * pce_fast_polling_freq * 2) / 1000;
     localparam [32:0] pce_fast_pstep    = pce_fast_pstep_[32:0];
 
-    localparam [64:0] psx_fast_pstep_   = ((MAX_INT / (MASTER_CLK_FREQ / 1000)) * psx_fast_polling_freq * 2) / 1000;
-    localparam [32:0] psx_fast_pstep    = psx_fast_pstep_[32:0];
-    localparam [64:0] psx_normal_pstep_   = ((MAX_INT / (MASTER_CLK_FREQ / 1000)) * psx_normal_polling_freq * 2) / 1000;
-    localparam [32:0] psx_normal_pstep    = psx_normal_pstep_[32:0];
-        localparam [64:0] psx_ultra_fast_pstep_   = ((MAX_INT / (MASTER_CLK_FREQ / 1000)) * psx_ultra_fast_polling_freq * 2) / 1000;
-    localparam [32:0] psx_ultra_fast_pstep    = psx_ultra_fast_pstep_[32:0];
-    localparam [64:0] psx_multitap_pstep_   = ((MAX_INT / (MASTER_CLK_FREQ / 1000)) * psx_multitap_polling_freq * 2) / 1000;
-    localparam [32:0] psx_multitap_pstep    = psx_multitap_pstep_[32:0];
 
     localparam [64:0] serlatch_normal_pstep_   = ((MAX_INT / (MASTER_CLK_FREQ / 1000)) * serlatch_normal_polling_freq * 2) / 1000;
     localparam [32:0] serlatch_normal_pstep    = serlatch_normal_pstep_[32:0];
@@ -190,10 +170,6 @@ module openFPGA_Pocket_Analogizer_SNAC #(parameter MASTER_CLK_FREQ=50_000_000)
     localparam GC_PS2_SNES        = 5'hD; //13 PS/2 K&M + SNES 1P
     localparam GC_PS2_DB15        = 5'hE; //14 PS/2 K&M + DB15 2P
     localparam GC_PS2_NONE        = 5'hF; //15 PS/2 K&M + sin mando SNAC
-    localparam GC_PSX             = 5'h10; //16 PSX 125KHz
-    localparam GC_PSX_FAST        = 5'h11; //17 PSX 250KHz
-    localparam GC_PSX_ANALOG      = 5'h12; //16 PSX 125KHz
-    localparam GC_PSX_ANALOG_FAST = 5'h13; //17 PSX 250KHz
 
     //Configuration:
     localparam CONF_A = 1'b0;
@@ -219,21 +195,12 @@ module openFPGA_Pocket_Analogizer_SNAC #(parameter MASTER_CLK_FREQ=50_000_000)
 
     reg serlat_ena;
     reg pce_ena;
-    reg psx_ena;
 
     //check specific case for PS/2 SNAC options
     wire ps2_group = (game_cont_type == GC_PS2_NES)  || (game_cont_type == GC_PS2_SNES) ||
                      (game_cont_type == GC_PS2_DB15) || (game_cont_type == GC_PS2_NONE);
     always @(posedge i_clk) begin
         case (game_cont_type)
-            GC_PSX, GC_PSX_ANALOG: begin
-                psx_ena    <= 1'b1;
-                strobe_step_size <= psx_normal_pstep;
-            end
-            GC_PSX_FAST, GC_PSX_ANALOG_FAST: begin
-                psx_ena    <= 1'b1;
-                strobe_step_size <= psx_fast_pstep;
-            end
             GC_DB15: begin
                 serlat_ena <= 1'b1;
                 strobe_step_size <= serlatch_normal_pstep;
@@ -266,14 +233,12 @@ module openFPGA_Pocket_Analogizer_SNAC #(parameter MASTER_CLK_FREQ=50_000_000)
             GC_PS2_NONE: begin             //0xF : solo teclado+raton, sin mando SNAC
                 serlat_ena <= 1'b0;
                 pce_ena    <= 1'b0;
-                psx_ena    <= 1'b0;
                 strobe_step_size <= 33'h0;
             end
 
            default: begin//disabled
                 serlat_ena <= 1'b0;
                 pce_ena    <= 1'b0;
-                psx_ena    <= 1'b0;
                 strobe_step_size <= 33'h0;
             end
         endcase
@@ -319,37 +284,9 @@ module openFPGA_Pocket_Analogizer_SNAC #(parameter MASTER_CLK_FREQ=50_000_000)
 
     assign o_stb = stb_clk;
 
-    //PSX game controller for 1/2 players
-    wire [15:0] psx_key1, psx_key2;
-    wire [31:0] psx_joy1, psx_joy2;
-    wire PSX_SNAC_OUT1 ;
-    wire PSX_SNAC_OUT2 ;
-    wire pad_sck, pad_cmd, pad_att1, pad_att2;          // mando PSX
-    analogizer_psx #(.MASTER_CLK_FREQ(MASTER_CLK_FREQ)) psx (
-        .i_clk(i_clk),
-        .i_rst(reset_on_change),
-        .i_ena(psx_ena),
-        .i_stb(stb_clk),
-        .key1(psx_key1),
-        .joy1(psx_joy1),
-        .key2(psx_key2),
-        .joy2(psx_joy2),
-        //PSX RUMBLE INTERFACE
-        .i_VIB_SW1(i_VIB_SW1), .i_VIB_DAT1(i_VIB_DAT1), .i_VIB_SW2(i_VIB_SW2), .i_VIB_DAT2(i_VIB_DAT2),
-        //PSX EXTERNAL INTERFACE
-        .PSX_CLK(pad_sck),
-        .PSX_DAT(SNAC_IN4),
-        .PSX_CMD(pad_cmd),
-        .PSX_ATT1(pad_att1),
-        .PSX_ATT2(pad_att2),
-        .PSX_ACK(SNAC_IO5_B),
-        .DBG_TX(DBG_TX)
-    );
-
-    assign SNAC_IO3_B    = pad_sck;
-    assign SNAC_IO6_B    = pad_cmd;
-    assign PSX_SNAC_OUT1 = pad_att1;
-    assign PSX_SNAC_OUT2 = pad_att2;
+    //Pins used only by conf. B (the PSX pad, removed): kept idle
+    assign SNAC_IO3_B = 1'b1;
+    assign SNAC_IO6_B = 1'b1;
 
     //DB15/NES/SNES game controller
     wire [15:0] sl_p1 ;
@@ -468,16 +405,6 @@ pcengine_game_controller_multitap #(.MASTER_CLK_FREQ(MASTER_CLK_FREQ)) pcegmutit
             p2_btn_state = pce_multitap_p2;
             p3_btn_state = pce_multitap_p3;
             p4_btn_state = pce_multitap_p4;
-        end
-        GC_PSX, GC_PSX_ANALOG, GC_PSX_FAST, GC_PSX_ANALOG_FAST: begin
-            SNAC_OUT1 = PSX_SNAC_OUT1;
-            SNAC_OUT2 = PSX_SNAC_OUT2;
-            p1_btn_state = psx_key1;
-            p1_joy_state = psx_joy1;
-            p2_btn_state = psx_key2;
-            p2_joy_state = psx_joy2;
-            p3_btn_state = 16'h0;
-            p4_btn_state = 16'h0;
         end
         GC_PS2_SNES: begin //0xD : SNES 1P
             SNAC_OUT1 = SERLAT_SNAC_OUT1;

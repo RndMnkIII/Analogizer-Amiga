@@ -1756,10 +1756,6 @@ openFPGA_Pocket_Analogizer #(
 	.p2_joy_state             (p2_joy),
 	.p3_btn_state             (),
 	.p4_btn_state             (),
-	.i_VIB_SW1                (2'b00),
-	.i_VIB_DAT1               (8'h00),
-	.i_VIB_SW2                (2'b00),
-	.i_VIB_DAT2               (8'h00),
 	.busy                     (),
 	//Pocket cartridge port
 	.cart_tran_bank2          (cart_tran_bank2),
@@ -1776,7 +1772,6 @@ openFPGA_Pocket_Analogizer #(
 	.cart_tran_pin31          (cart_tran_pin31),
 	.cart_tran_pin31_dir      (cart_tran_pin31_dir),
 	//debug
-	.DBG_TX                   (),
 	.o_stb                    (),
 	//PS/2 keyboard (scan codes) and mouse (decoded packets)
 	.o_ps2_code_new           (ps2_code_new),
