@@ -1456,22 +1456,6 @@ always @(posedge clk_sys) begin
     end
   end
 
-// SET PAL and NTSC TIMING and pass through status bits. ** YC must be enabled in the qsf file **
-wire [39:0] CHROMA_PHASE_INC;
-wire PALFLAG;
-
-// adjusted for 113.500640 video clock
-localparam [39:0] NTSC_PHASE_INC = 40'd34676027815; // ((NTSC_REF * 2^40) / CLK_VIDEO_NTSC)
-localparam [39:0] PAL_PHASE_INC  = 40'd42949672960;  // ((PAL_REF * 2^40) / CLK_VIDEO_PAL)
-
-// Send Parameters to Y/C Module
-//assign CHROMA_PHASE_INC = (analogizer_video_type == 4'h4) || (analogizer_video_type == 4'hC) ? PAL_PHASE_INC : NTSC_PHASE_INC; 
-assign CHROMA_PHASE_INC = PALFLAG ? PAL_PHASE_INC : NTSC_PHASE_INC;
-assign PALFLAG = (analogizer_video_type == 4'h4) || ~ntsc_ena; 
-//assign PALFLAG = 1'b1;
-//wire SYNC = ~^{hs_buf, vs_buf};
-
-
 //Scandoubler video settings
 reg ce_out = 0;
 always @(posedge clk_114) begin
@@ -1686,14 +1670,10 @@ wire        analogizer_ena_w;
 wire  [4:0] snac_game_cont_type;
 wire  [3:0] snac_cont_assignment;
 wire  [3:0] analogizer_video_type;
-wire  [2:0] SC_fx;
 wire        pocket_blank_screen;
 wire        analogizer_osd_out;
 
 wire ANALOGIZER_DE = ~(~hde || ~vde);   // active video, before the OSD
-
-// Y/C colour burst window at 113.5 MHz: {start, NTSC end, PAL end} in clk_114 cycles
-wire [26:0] COLORBURST_RANGE = {7'd120, 10'd397, 10'd368};
 
 // SNAC PS/2 keyboard and mouse (decoded inside the SNAC module)
 wire              ps2_code_new;
@@ -1737,18 +1717,10 @@ openFPGA_Pocket_Analogizer #(
 	.snac_game_cont_type_out  (snac_game_cont_type),
 	.snac_cont_assignment_out (snac_cont_assignment),
 	.analogizer_video_type_out(analogizer_video_type),
-	.SC_fx_out                (SC_fx),
 	.pocket_blank_screen_out  (pocket_blank_screen),
 	.analogizer_osd_out       (analogizer_osd_out),
-	//Video Y/C encoder
-	.CHROMA_PHASE_INC         (CHROMA_PHASE_INC),
-	.COLORBURST_RANGE         (COLORBURST_RANGE),
-	.CHROMA_ADD               (5'd0),
-	.CHROMA_MUL               (5'd0),
-	.PALFLAG                  (PALFLAG),
-	//Video SVGA scandoubler
+	//Pixel clock enable
 	.ce_pix                   (ce_pix_scandoubler),
-	.scandoubler              (scandoubler),         //logic for disable/enable the scandoubler
 	//SNAC pads
 	.p1_btn_state             (p1_btn),
 	.p1_joy_state             (p1_joy),

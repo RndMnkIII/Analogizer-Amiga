@@ -103,19 +103,11 @@ module openFPGA_Pocket_Analogizer #(parameter MASTER_CLK_FREQ=50_000_000, parame
 	output wire [4:0] snac_game_cont_type_out,
 	output wire [3:0] snac_cont_assignment_out,
 	output wire [3:0] analogizer_video_type_out,
-	output wire [2:0] SC_fx_out,
 	output wire pocket_blank_screen_out,
 	output wire analogizer_osd_out,
 
-	//Video Y/C Encoder interface
-	input  wire [39:0] CHROMA_PHASE_INC,
-	input wire  [26:0] COLORBURST_RANGE,
-	input  wire [4:0] CHROMA_ADD,
-	input  wire [4:0] CHROMA_MUL,
-	input  wire PALFLAG,
-	//Video SVGA Scandoubler interface
+	//Video pixel clock enable
 	input  wire ce_pix,
-	input  wire scandoubler, //logic for disable/enable the scandoubler
 	//SNAC interface
     output wire [15:0] p1_btn_state,
 	output wire [31:0] p1_joy_state,
@@ -214,19 +206,10 @@ module openFPGA_Pocket_Analogizer #(parameter MASTER_CLK_FREQ=50_000_000, parame
 
   wire conf_AB = 1'b0; //conf. B was only used by the PSX pad (removed)
 
-  //SVGA scandoubler: 0 = no scanlines, 1 = scanlines 25%, 2 = scanlines 50%.
-  //The 75% scanlines and HQ2x modes were removed to save logic; the config
-  //values 8 and 9 that used to select them now give 50% scanlines.
-  always @(posedge i_clk) begin
-	if(analogizer_video_type >= 4'd8)      SC_fx <= 3'd2;
-	else if(analogizer_video_type >= 4'd5) SC_fx <= analogizer_video_type - 4'd5;
-end
-
 reg       analogizer_ena;
 reg [3:0] analogizer_video_type;
 reg [4:0] snac_game_cont_type;
 reg [3:0] snac_cont_assignment;
-reg [2:0] SC_fx;
 reg       pocket_blank_screen;
 reg       analogizer_osd_out2;
 
@@ -234,7 +217,6 @@ assign analogizer_ena_out        = analogizer_ena;
 assign analogizer_video_type_out = analogizer_video_type;
 assign snac_game_cont_type_out   = snac_game_cont_type;
 assign snac_cont_assignment_out  = snac_cont_assignment;
-assign SC_fx_out                 = SC_fx;
 assign pocket_blank_screen_out   = pocket_blank_screen;
 assign analogizer_osd_out        = analogizer_osd_out2;
 //------------------------------------------------------------------------
@@ -326,10 +308,6 @@ end
 	reg [5:0] Rout, Gout, Bout ;
 	reg HsyncOut, VsyncOut, BLANKnOut ;
 	wire [7:0] Yout, PrOut, PbOut ;
-	wire [7:0] R_Sd, G_Sd, B_Sd ;
-	wire Hsync_Sd, Vsync_Sd ;
-	wire Hblank_Sd, Vblank_Sd ;
-	wire BLANKn_SD = ~(Hblank_Sd || Vblank_Sd) ;
 
 	always @(*) begin
 		case(analogizer_video_type)
@@ -340,14 +318,6 @@ end
 				HsyncOut = ANALOGIZER_CSYNC;
 				VsyncOut = 1'b1;
 				BLANKnOut = ANALOGIZER_DE;
-			end
-			4'h3, 4'h4: begin// Y/C Modes works for Analogizer R1, R2 Adapters
-				Rout = yc_o[23:18];
-				Gout = yc_o[15:10];
-				Bout = yc_o[7:2];
-				HsyncOut = yc_cs;
-				VsyncOut = 1'b1;
-				BLANKnOut = 1'b1;
 			end
 			4'h1: begin //RGsB
 				Rout = R_fix[7:2]&{6{ANALOGIZER_DE}};
@@ -364,14 +334,6 @@ end
 				HsyncOut = 1'b1;
 				VsyncOut = YPbPr_sync; //to DAC SYNC pin, SWITCH SOG ON
 				BLANKnOut = 1'b1; //ADV7123 needs this
-			end
-			4'h5, 4'h6, 4'h7, 4'h8, 4'h9: begin //Scandoubler modes
-				Rout = vga_data_sl[23:18]; //R_Sd[7:2];
-				Gout = vga_data_sl[15:10]; //G_Sd[7:2];
-				Bout = vga_data_sl[7:2]; //B_Sd[7:2];
-				HsyncOut = vga_hs_sl; //Hsync_Sd;
-				VsyncOut = vga_vs_sl; //Vsync_Sd;
-				BLANKnOut = 1'b1;
 			end
 			default: begin
 				Rout = 6'h0;
@@ -396,88 +358,6 @@ end
 		.csync_o(YPbPr_sync),
 		.de_o(YPbPr_blank)
 	);
-
-	wire [23:0] yc_o ;
-	wire yc_cs ;
-
-	yc_out_legacy yc_out
-	(
-		.clk(i_clk),
-		.PAL_EN(PALFLAG),
-		.PHASE_INC(CHROMA_PHASE_INC),
-		.COLORBURST_RANGE(COLORBURST_RANGE),
-		.MULFLAG(CHROMA_MUL),
-		.CHRADD(CHROMA_ADD),
-		.CHRMUL(CHROMA_MUL),
-		.hsync(HS),
-		.vsync(VS),
-		.csync(ANALOGIZER_CSYNC),
-		.dout(yc_o),
-		.din({R_fix, G_fix, B_fix}), //24bits input
-		.hsync_o(),
-		.vsync_o(),
-		.csync_o(yc_cs) //24bits output
-	);
-
-	wire ce_pix_Sd ;
-	scandoubler_2 #(.LENGTH(LINE_LENGTH)) sd
-	(
-		.clk_vid(i_clk),
-
-		.ce_pix(CE),
-		.hs_in(HS),
-		.vs_in(VS),
-		.hb_in(HBL),
-		.vb_in(VBL),
-		.r_in({R_fix[7:0]&{8{ANALOGIZER_DE}}}),
-		.g_in({G_fix[7:0]&{8{ANALOGIZER_DE}}}),
-		.b_in({B_fix[7:0]&{8{ANALOGIZER_DE}}}),
-
-		.ce_pix_out(ce_pix_Sd),
-		.hs_out(Hsync_Sd),
-		.vs_out(Vsync_Sd),
-		.hb_out(Hblank_Sd),
-		.vb_out(Vblank_Sd),
-		.r_out(R_Sd),
-		.g_out(G_Sd),
-		.b_out(B_Sd)
-	);
-
-	reg Hsync_SL, Vsync_SL, Hblank_SL, Vblank_SL ;
-	reg [7:0] R_SL, G_SL, B_SL ;
-	reg CE_PIX_SL, DE_SL ;
-
-	always @(posedge video_clk) begin
-		Hsync_SL <= (scandoubler) ? Hsync_Sd : HS;
-		Vsync_SL <= (scandoubler) ? Vsync_Sd : VS;
-		Hblank_SL <= (scandoubler) ? Hblank_Sd : HBL;
-		Vblank_SL <= (scandoubler) ? Vblank_Sd : VBL;
-		R_SL <= (scandoubler) ? R_Sd    : {R_fix[7:0]&{8{ANALOGIZER_DE}}};
-		G_SL <= (scandoubler) ? G_Sd    : {G_fix[7:0]&{8{ANALOGIZER_DE}}};
-		B_SL <= (scandoubler) ? B_Sd    : {B_fix[7:0]&{8{ANALOGIZER_DE}}};
-		CE_PIX_SL <= (scandoubler) ? ce_pix_Sd : CE;
-		DE_SL <= ANALOGIZER_DE;
-	end
-
-wire [23:0] vga_data_sl ;
-wire        vga_vs_sl, vga_hs_sl ;
-scanlines_analogizer #(0) VGA_scanlines
-(
-	.clk(video_clk),
-
-	.scanlines(SC_fx[1:0]),
-	.din({R_SL, G_SL,B_SL}),
-	.hs_in(Hsync_SL),
-	.vs_in(Vsync_SL),
-	.de_in(DE_SL),
-	.ce_in(CE_PIX_SL),
-
-	.dout(vga_data_sl),
-	.hs_out(vga_hs_sl),
-	.vs_out(vga_vs_sl),
-	.de_out(),
-	.ce_out()
-);
 
 	//Pines de datos: los gobierna el modulo SNAC
 	wire       bk0_dir = CART_BK0_DIR;

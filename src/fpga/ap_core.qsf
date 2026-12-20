@@ -731,7 +731,6 @@ set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to bridge_1wire
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to bridge_spiclk
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to bridge_spimiso
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to bridge_spimosi
-set_global_assignment -name SYSTEMVERILOG_FILE analogizer/yc_out_legacy.sv
 set_global_assignment -name VERILOG_FILE analogizer/two_button_press_detector.v
 set_global_assignment -name QIP_FILE analogizer/analogizer.qip
 set_global_assignment -name VERILOG_FILE MPU/VexRiscv.v
