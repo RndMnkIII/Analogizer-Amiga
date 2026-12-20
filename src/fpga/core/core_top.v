@@ -630,6 +630,11 @@ wire [15:0] ide_f_readdata;
 	wire         kbd_mouse_level;
 	wire   [1:0] kbd_mouse_type;
 	wire  [2:0] mouse_buttons;
+	// merged hps_ext + SNAC PS/2 stream that Minimig actually sees
+	wire         mm_kbd_mouse_level;
+	wire   [1:0] mm_kbd_mouse_type;
+	wire   [7:0] mm_kbd_mouse_data;
+	wire   [2:0] mm_mouse_buttons;
 	wire [63:0] RTC;
 
 	wire        io_strobe;
@@ -939,10 +944,10 @@ minimig minimig
 	._joy4        				(~JOY3            ), // joystick 2 [fire4,fire3,fire2,fire,up,down,left,right]
 	.joya1        				(p1_joystick[15:0]  ),
 	.joya2        				(p2_joystick[15:0]  ),
-	.mouse_btn    				(mouse_buttons ), // mouse buttons
-	.kbd_mouse_data 			(kbd_mouse_data ), // mouse direction data, keycodes
-	.kbd_mouse_type 			(kbd_mouse_type ), // type of data
-	.kms_level    				(kbd_mouse_level  ),
+	.mouse_btn    				(mm_mouse_buttons ), // mouse buttons (dock | SNAC PS/2)
+	.kbd_mouse_data 			(mm_kbd_mouse_data ), // mouse direction data, keycodes
+	.kbd_mouse_type 			(mm_kbd_mouse_type ), // type of data
+	.kms_level    				(mm_kbd_mouse_level  ),
 	.pwr_led      				(pwr_led          ), // power led
 	.fdd_led      				(LED         ),
 	.hdd_led      				(ide_c_led        ),
@@ -1398,7 +1403,7 @@ always @(posedge clk_sys) begin
 	reg [31:0] p1_pocket_btn, p1_pocket_joy;
 	reg [31:0] p2_pocket_btn, p2_pocket_joy;
 
-    if(snac_game_cont_type == 5'h0) begin //SNAC is disabled
+    if(snac_game_cont_type == 5'h0 || snac_game_cont_type == 5'hF) begin //SNAC is disabled, or K&M only (no pad on the SNAC)
                   p1_controls <= cont1_key_s;
 				  p1_joystick <= cont1_joy_s;
                   p2_controls <= cont2_key_s;
@@ -1673,112 +1678,164 @@ end
 // );
 
 
-//Configuration file data
-reg [31:0] analogizer_bridge_rd_data;
-reg [31:0] analogizer_config = 0;
-wire    [31:0]   analogizer_config_s;
-synch_3 #(.WIDTH(32)) analogizer_sync(analogizer_config, analogizer_config_s, clk_sys);
+//------------------------------------------------------------------------------
+// Analogizer wrapper (video, SNAC, 0xF7 configuration register over the bridge)
+//------------------------------------------------------------------------------
+wire [31:0] analogizer_bridge_rd_data;     // read-back of the 0xF7 register (see bridge_rd_data mux)
+wire        analogizer_ena_w;
+wire  [4:0] snac_game_cont_type;
+wire  [3:0] snac_cont_assignment;
+wire  [3:0] analogizer_video_type;
+wire  [2:0] SC_fx;
+wire        pocket_blank_screen;
+wire        analogizer_osd_out;
 
-// handle memory mapped I/O from pocket
-always @(posedge clk_74a) begin
-    if(bridge_wr) begin
-        case(bridge_addr[31:24])
-        8'hF7: begin
-            analogizer_config <= {bridge_wr_data[7:0],bridge_wr_data[15:8],bridge_wr_data[23:16],bridge_wr_data[31:24]}; //read inverted byte order
-        end
-        endcase
-    end
-    if(bridge_rd) begin
-        case(bridge_addr[31:24])
-        8'hF7: begin
-            analogizer_bridge_rd_data <= {analogizer_config_s[7:0],analogizer_config_s[15:8],analogizer_config_s[23:16],analogizer_config_s[31:24]}; //invert byte order to writeback to the Sav folders
-        end
-        endcase
-        
-    end
-end
-//
-  always @(*) begin
-    snac_game_cont_type   = analogizer_config_s[4:0];
-    snac_cont_assignment  = analogizer_config_s[9:6];
-    analogizer_video_type = analogizer_config_s[13:10];
-	//analogizer_ena		  = analogizer_config_s[5];	
-	pocket_blank_screen   = analogizer_config_s[14];
-    analogizer_osd_out	  = analogizer_config_s[15];
-  end
+wire ANALOGIZER_DE = ~(~hde || ~vde);   // active video, before the OSD
 
-reg analogizer_ena;
-reg [3:0] analogizer_video_type;
-reg [4:0] snac_game_cont_type ;
-reg [3:0] snac_cont_assignment ;
-reg [2:0] SC_fx;
-reg pocket_blank_screen;
-reg analogizer_osd_out;
+// Y/C colour burst window at 113.5 MHz: {start, NTSC end, PAL end} in clk_114 cycles
+wire [26:0] COLORBURST_RANGE = {7'd120, 10'd397, 10'd368};
 
-always @(posedge clk_sys) begin
-	if(analogizer_video_type >= 4'd5) SC_fx <= analogizer_video_type - 4'd5;
-    // case (analogizer_video_type)
-    //     4'd5:    SC_fx <= 3'd0; //SC 0%
-	// 	4'd6:    SC_fx <= 3'd1; //SC 25%
-    //     4'd7:    SC_fx <= 3'd2; //SC 50%
-    //     4'd8:    SC_fx <= 3'd3; //SC 75%
-	// 	4'd9:    SC_fx <= 3'd4; //HQ2X
-    //     default: SC_fx <= 3'd0;
-    // endcase
-end
-
-wire ANALOGIZER_CSYNC = ~^{video_hs_analogizer, video_vs_analogizer};
-wire ANALOGIZER_DE = ~(~hde || ~vde);
+// SNAC PS/2 keyboard and mouse (decoded inside the SNAC module)
+wire              ps2_code_new;
+wire        [7:0] ps2_code;
+wire              snac_mouse_valid, snac_mouse_ready;
+wire        [2:0] snac_mouse_btn;
+wire signed [8:0] snac_mouse_dx, snac_mouse_dy;
+wire signed [4:0] snac_mouse_dz;
 
 //113.500640
-openFPGA_Pocket_Analogizer #(.MASTER_CLK_FREQ(113_500_640), .LINE_LENGTH(2000)) analogizer (
-	.i_clk(clk_114),
-	.i_rst(~reset_n), //i_rst is active high
-	.i_ena(1'b1), //analogizer_ena
+openFPGA_Pocket_Analogizer #(
+	.MASTER_CLK_FREQ          (113_500_640),
+	.LINE_LENGTH              (2000),
+	.ADDRESS_ANALOGIZER_CONFIG(8'hF7)
+) analogizer (
+	.clk_74a                  (clk_74a),
+	.i_clk                    (clk_114),
+	.i_rst_apf                (~reset_n),            // active high
+	.i_rst_core               (~reset_n),
+	.i_ena                    (1'b1),
 	//Video interface
-    .video_clk(clk_114),
-	.analog_video_type(analogizer_video_type),
-    .R(video_rgb_analogizer[23:16]), //8-bit RGB
-	.G(video_rgb_analogizer[15:8]),
-	.B(video_rgb_analogizer[7:0]),
-    .Hblank(video_hb_analogizer),
-    .Vblank(video_vb_analogizer),
-    .BLANKn(ANALOGIZER_DE2),
-    .Hsync(video_hs_analogizer),
-	.Vsync(video_vs_analogizer),
-    .Csync(ANALOGIZER_CSYNC), //composite SYNC on HSync.
-    //Video Y/C Encoder interface
-    .CHROMA_PHASE_INC(CHROMA_PHASE_INC),
-    .PALFLAG(PALFLAG),
-    //Video SVGA Scandoubler interface
-    .ce_pix(ce_pix_scandoubler), //ce_pix  
-	.scandoubler(scandoubler), //logic for disable/enable the scandoubler
-	.fx(SC_fx), //0 disable, 1 scanlines 25%, 2 scanlines 50%, 3 scanlines 75%, 4 HQ2x
-	//SNAC interface
-	.conf_AB(snac_game_cont_type >= 5'd16),              //PSX
-	.game_cont_type(snac_game_cont_type), //0-15 Conf. A, 16-31 Conf. B
-	.p1_btn_state(p1_btn),
-    .p1_joy_state(p1_joy),
-	.p2_btn_state(p2_btn),  
-    .p2_joy_state(p2_joy),
-    .p3_btn_state(),
-	.p4_btn_state(),    
-	//Pocket Analogizer IO interface to the Pocket cartridge port
-	.cart_tran_bank2(cart_tran_bank2),
-	.cart_tran_bank2_dir(cart_tran_bank2_dir),
-	.cart_tran_bank3(cart_tran_bank3),
-	.cart_tran_bank3_dir(cart_tran_bank3_dir),
-	.cart_tran_bank1(cart_tran_bank1),
-	.cart_tran_bank1_dir(cart_tran_bank1_dir),
-	.cart_tran_bank0(cart_tran_bank0),
-	.cart_tran_bank0_dir(cart_tran_bank0_dir),
-	.cart_tran_pin30(cart_tran_pin30),
-	.cart_tran_pin30_dir(cart_tran_pin30_dir),
-	.cart_pin30_pwroff_reset(cart_pin30_pwroff_reset),
-	.cart_tran_pin31(cart_tran_pin31),
-	.cart_tran_pin31_dir(cart_tran_pin31_dir),
+	.video_clk                (clk_114),
+	.R                        (video_rgb_analogizer[23:16]), //8-bit RGB
+	.G                        (video_rgb_analogizer[15:8]),
+	.B                        (video_rgb_analogizer[7:0]),
+	.Hblank                   (video_hb_analogizer),
+	.Vblank                   (video_vb_analogizer),
+	.Hsync                    (video_hs_analogizer),
+	.Vsync                    (video_vs_analogizer),
+	.i_csync_ext_ena          (1'b0),                // composite sync = HS xnor VS
+	.i_csync_ext              (1'b0),
+	//openFPGA bridge: Analogizer settings register
+	.bridge_endian_little     (bridge_endian_little),
+	.bridge_addr              (bridge_addr),
+	.bridge_rd                (bridge_rd),
+	.analogizer_bridge_rd_data(analogizer_bridge_rd_data),
+	.bridge_wr                (bridge_wr),
+	.bridge_wr_data           (bridge_wr_data),
+	//Current settings
+	.analogizer_ena_out       (analogizer_ena_w),
+	.snac_game_cont_type_out  (snac_game_cont_type),
+	.snac_cont_assignment_out (snac_cont_assignment),
+	.analogizer_video_type_out(analogizer_video_type),
+	.SC_fx_out                (SC_fx),
+	.pocket_blank_screen_out  (pocket_blank_screen),
+	.analogizer_osd_out       (analogizer_osd_out),
+	//Joybus (N64) pin control: not used by this core
+	.i_jb_ena                 (1'b0),
+	.i_jb_pin30_low           (1'b0),
+	.i_jb_pin31_low           (1'b0),
+	.i_jb_bank0_low           (1'b0),
+	//Video Y/C encoder
+	.CHROMA_PHASE_INC         (CHROMA_PHASE_INC),
+	.COLORBURST_RANGE         (COLORBURST_RANGE),
+	.CHROMA_ADD               (5'd0),
+	.CHROMA_MUL               (5'd0),
+	.PALFLAG                  (PALFLAG),
+	//Video SVGA scandoubler
+	.ce_pix                   (ce_pix_scandoubler),
+	.scandoubler              (scandoubler),         //logic for disable/enable the scandoubler
+	//SNAC pads
+	.p1_btn_state             (p1_btn),
+	.p1_joy_state             (p1_joy),
+	.p2_btn_state             (p2_btn),
+	.p2_joy_state             (p2_joy),
+	.p3_btn_state             (),
+	.p4_btn_state             (),
+	.i_VIB_SW1                (2'b00),
+	.i_VIB_DAT1               (8'h00),
+	.i_VIB_SW2                (2'b00),
+	.i_VIB_DAT2               (8'h00),
+	.busy                     (),
+	//Pocket cartridge port
+	.cart_tran_bank2          (cart_tran_bank2),
+	.cart_tran_bank2_dir      (cart_tran_bank2_dir),
+	.cart_tran_bank3          (cart_tran_bank3),
+	.cart_tran_bank3_dir      (cart_tran_bank3_dir),
+	.cart_tran_bank1          (cart_tran_bank1),
+	.cart_tran_bank1_dir      (cart_tran_bank1_dir),
+	.cart_tran_bank0          (cart_tran_bank0),
+	.cart_tran_bank0_dir      (cart_tran_bank0_dir),
+	.cart_tran_pin30          (cart_tran_pin30),
+	.cart_tran_pin30_dir      (cart_tran_pin30_dir),
+	.cart_pin30_pwroff_reset  (cart_pin30_pwroff_reset),
+	.cart_tran_pin31          (cart_tran_pin31),
+	.cart_tran_pin31_dir      (cart_tran_pin31_dir),
 	//debug
-	.o_stb()
+	.DBG_TX                   (),
+	.o_stb                    (),
+	//PS/2 keyboard (scan codes) and mouse (decoded packets)
+	.o_ps2_code_new           (ps2_code_new),
+	.o_ps2_code               (ps2_code),
+	.o_mouse_valid            (snac_mouse_valid),
+	.o_mouse_btn              (snac_mouse_btn),
+	.o_mouse_dx               (snac_mouse_dx),
+	.o_mouse_dy               (snac_mouse_dy),
+	.o_mouse_dz               (snac_mouse_dz),
+	.o_mouse_ready            (snac_mouse_ready),
+	//GunCon: not used by this core
+	.i_gun_ena                (1'b0),
+	.i_gun_poll_tgl           (1'b0),
+	.o_gun_done_tgl           (),
+	.o_gun_ok                 (),
+	.o_gun_id                 (),
+	.o_gun_port               (),
+	.o_gun_btn                (),
+	.o_gun_x                  (),
+	.o_gun_y                  ()
+);
+
+//------------------------------------------------------------------------------
+// SNAC PS/2 keyboard + mouse -> Minimig
+// Sits between hps_ext (dock keyboard/mouse from the MPU firmware) and Minimig
+// and merges both sources. See Analogizer.md and snac_ps2_minimig.v.
+//------------------------------------------------------------------------------
+reg [1:0] snac_ps2_rst_s = 2'b11;
+always @(posedge clk_sys) snac_ps2_rst_s <= {snac_ps2_rst_s[0], ~pll_core_locked};
+
+wire snac_km_on, snac_mouse_on;
+snac_ps2_minimig snac_ps2 (
+	.clk_sys      (clk_sys),
+	.rst          (snac_ps2_rst_s[1]),
+	.clk_in       (clk_114),
+	.snac_type    (snac_game_cont_type),
+	.kbd_new      (ps2_code_new),
+	.kbd_code     (ps2_code),
+	.mouse_valid  (snac_mouse_valid),
+	.mouse_btn    (snac_mouse_btn),
+	.mouse_dx     (snac_mouse_dx),
+	.mouse_dy     (snac_mouse_dy),
+	.mouse_dz     (snac_mouse_dz),
+	.mouse_ready  (snac_mouse_ready),
+	.hps_level    (kbd_mouse_level),
+	.hps_type     (kbd_mouse_type),
+	.hps_data     (kbd_mouse_data),
+	.hps_btn      (mouse_buttons),
+	.mm_level     (mm_kbd_mouse_level),
+	.mm_type      (mm_kbd_mouse_type),
+	.mm_data      (mm_kbd_mouse_data),
+	.mm_btn       (mm_mouse_buttons),
+	.snac_km_on   (snac_km_on),
+	.snac_mouse_on(snac_mouse_on)
 );
 /*[ANALOGIZER_HOOK_END]*/
     

@@ -2,25 +2,24 @@
 //***********************************************************************
 //* Analogizer PCEngine SNAC openFPGA interface for the Analogue Pocket *
 //***********************************************************************
-// By @RndMnkIII. 
-// Date: 01/2024 
+// By @RndMnkIII.
+// Date: 01/2024
 // Release: 1.0
 
 // Aquí he documentado el funcionamiento de los diferentes mandos de juegos a los que he ido dando soporte, basado en las capturas de datos
 // realizadas con analizador lógico + generador de patrones:
 //
 // ************
-// * PCEngine * Tested up 100KHz clr to clr (500KHz step)
 // ************
 //        <--------- 2BTN -------->
 //        <----------------- 6BTN ---------------->
 // STB    | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
 //        .........
 // CLR    :       :_______________________________
-//         _______________         _______    
+//         _______________         _______
 // SEL    /               \_______/       \_______
 //        ________ _______ _______ _______ _______
-// DATA      1    \ LDRU  X  RS21 X   0   X 6543  
+// DATA      1    \ LDRU  X  RS21 X   0   X 6543
 //                    ^       ^       ^       ^
 // SAMPLE             |       |       |       |
 //                    1       2       3       4
@@ -33,23 +32,23 @@
 //        <----------------- 6BTN ------------------------>
 // STB    | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |10 |11 |
 //        | SCAN1                 | SCAN2                 |
-//        .....                   .....                        
+//        .....                   .....
 // CLR    :   :___________________:   :___________________
-//         ___________             ___________    
+//         ___________             ___________
 // SEL    /           \___________/           \___________
 //             _________ _________     _________ _________
-// DATA   ____/ LDRU    X  RS21   \___/   0     X 6543  
-//        ^       ^       ^       ^       ^       ^       
+// DATA   ____/ LDRU    X  RS21   \___/   0     X 6543
+//        ^       ^       ^       ^       ^       ^
 // SAMPLE         |       |               |       |
 //                1       2               3       4
-// TEST DATA 1        
-// TEST DATA 2        
-// POCKET INPUTS                                                                                                                                                                                                  
+// TEST DATA 1
+// TEST DATA 2
+// POCKET INPUTS
 // 1  P1 up          DO
 // 0  P1 down        D2
 // 1  P1 left        D3
 // 0  P1 right       D1
-// 0  P1 y                                    D1    
+// 0  P1 y                                    D1
 // 1  P1 x                                    D0
 // 0  P1 b                    D1
 // 1  P1 a                    D0
@@ -59,11 +58,11 @@
 // 0  P1 r2           --------------------------
 // 0  P1 l3           --------------------------
 // 0  P1 r3           --------------------------
-// 0  P1 select               D2                
-// 1  P1 start                D3                
+// 0  P1 select               D2
+// 1  P1 start                D3
 //                                                                                                                                                           X
 //P1 1010 0101 1000 0001
-//      A    5    8    1 
+//      A    5    8    1
 //gtkwave
 //p1 1010 0101 1000 0001
 //    A581
@@ -121,7 +120,6 @@ module pcengine_game_controller_multitap #(parameter MASTER_CLK_FREQ=50_000_000)
 
     wire sample_data;
 
-    //always sample data at falling edge of o_clk starting and second clock pulse in latch phase.
     assign sample_data = ~counter[0] && i_stb && (counter > 0) && (counter <= counter_top_value);
 
     always @(posedge i_clk) begin
@@ -144,13 +142,12 @@ module pcengine_game_controller_multitap #(parameter MASTER_CLK_FREQ=50_000_000)
                         //fetch data from last read
 
                         //button order from first to last
-                        //0   1     2    3    4   5   6      7   8   9  10  11 
+                        //0   1     2    3    4   5   6      7   8   9  10  11
                         //UP  RIGHT DOWN LEFT I   II  SELECT RUN III IV  V  VI
                         //follow Pocket game controls order:                                    D           C           B           A           E           F
                         //                        up        down       left      right       btn_y       btn_x       btn_b       btn_a      btn_l1      btn_r1 btn_l2 btn_r2 btn_l3 btn_r3  select   start
-                        //player_btn_state <= ~{pb_r[0],   pb_r[2],   pb_r[3],   pb_r[1],    pb_r[9],    pb_r[8],    pb_r[5],    pb_r[4],   pb_r[10],   pb_r[11],  1'b1,  1'b1,  1'b1,  1'b1,pb_r[6],pb_r[7]};
 
-                        //                     START     SELECT   R3 L3 R2 L2 R1 L1 Y X        B         A        RIGH      LEFT      DOWN      UP 
+                        //                     START     SELECT   R3 L3 R2 L2 R1 L1 Y X        B         A        RIGH      LEFT      DOWN      UP
                         player1_btn_state <= ~{pb1_r[7], pb1_r[6], 8'b11111111,                pb1_r[5], pb1_r[4],pb1_r[1], pb1_r[3], pb1_r[2], pb1_r[0]};
                         player2_btn_state <= ~{pb2_r[7], pb2_r[6], 8'b11111111,                pb2_r[5], pb2_r[4],pb2_r[1], pb2_r[3], pb2_r[2], pb2_r[0]};
                         player3_btn_state <= ~{pb3_r[7], pb3_r[6], 8'b11111111,                pb3_r[5], pb3_r[4],pb3_r[1], pb3_r[3], pb3_r[2], pb3_r[0]};
@@ -196,17 +193,16 @@ module pcengine_game_controller_multitap #(parameter MASTER_CLK_FREQ=50_000_000)
 
                         if(sample_data) begin//read button state
                             case(scan_number)
-                                //0:       pb1_r[3:0]  <= i_dat;
                                 1:       pb1_r[7:4]  <= i_dat;
                                 2:       pb2_r[3:0]  <= i_dat;
                                 3:       pb2_r[7:4]  <= i_dat;
                                 4:       pb3_r[3:0]  <= i_dat;
                                 5:       pb3_r[7:4]  <= i_dat;
                                 6:       pb4_r[3:0]  <= i_dat;
-                                7:       pb4_r[7:4]  <= i_dat;                                
+                                7:       pb4_r[7:4]  <= i_dat;
                                 8:       pb5_r[3:0]  <= i_dat;
-                                9:       pb5_r[7:4]  <= i_dat;                                
-                                default: 
+                                9:       pb5_r[7:4]  <= i_dat;
+                                default:
                                 begin
                                         pb1_r       <= pb1_r;
                                         pb2_r       <= pb2_r;
@@ -221,10 +217,10 @@ module pcengine_game_controller_multitap #(parameter MASTER_CLK_FREQ=50_000_000)
                         if(scan_number == 9) begin
                             state <= IDLE;
                             busy <= 1'b0;
-                        end  
-                    end        
-                endcase       
-            end    
+                        end
+                    end
+                endcase
+            end
         end
     end
 

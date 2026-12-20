@@ -27,7 +27,6 @@ module Hq2x #(parameter LENGTH, parameter HALF_DEPTH)
 	output [DWIDTH:0] outpixel
 );
 
-
 localparam AWIDTH = $clog2(LENGTH)-1;
 localparam DWIDTH = HALF_DEPTH ? 11 : 23;
 localparam DWIDTH1 = DWIDTH+1;
@@ -115,7 +114,7 @@ hq2x_in #(.LENGTH(LENGTH), .DWIDTH(DWIDTH)) hq2x_in
 );
 
 reg     [AWIDTH+1:0] read_x;
-reg     [AWIDTH+1:0] wrout_addr; 
+reg     [AWIDTH+1:0] wrout_addr;
 reg                  wrout_en;
 reg  [DWIDTH1*4-1:0] wrdata, wrdata_pre;
 wire [DWIDTH1*4-1:0] outpixel_x4;
@@ -150,7 +149,7 @@ always @(posedge clk) begin
 	reg old_reset_line;
 	reg old_reset_frame;
 	reg [3:0] wrdata_finished;
-	reg [AWIDTH+1:0] waddr; 
+	reg [AWIDTH+1:0] waddr;
 
 	wrout_en <= 0;
 	wrin_en  <= 0;
@@ -214,7 +213,7 @@ always @(posedge clk) begin
 				prevbuf <= 0;
 			end
 		end
-		
+
 		old_reset_line  <= reset_line;
 	end
 end
@@ -283,13 +282,10 @@ module DiffCheck
 	wire [8:0] u = $signed(r) - $signed(b);
 	wire [9:0] v = $signed({g, 1'b0}) - $signed(t);
 
-	// if y is inside (-96..96)
 	wire y_inside = (y < 10'h60 || y >= 10'h3a0);
 
-	// if u is inside (-16, 16)
 	wire u_inside = (!u[8:4] || &u[8:4]); //(u < 9'h10 || u >= 9'h1f0);
 
-	// if v is inside (-24, 24)
 	wire v_inside = (v < 10'h18 || v >= 10'h3e8);
 	assign result = !(y_inside && u_inside && v_inside);
 
@@ -343,7 +339,7 @@ module Blend
 			        28: {op0, i20, i30} <= {BLEND4, d, b};
 			        30: {op0, i20, i30} <= {BLEND3, b, d};
 			        31: {op0, i20, i30} <= {BLEND3, d, b};
-		      default: {op0, i20, i30} <= {BLEND1, e, 24'd0}; 
+		      default: {op0, i20, i30} <= {BLEND1, e, 24'd0};
 		endcase
 	end
 

@@ -1,21 +1,21 @@
 //
 // scandoubler.v
-// 
-// Copyright (c) 2015 Till Harbaum <till@harbaum.org> 
+//
+// Copyright (c) 2015 Till Harbaum <till@harbaum.org>
 // Copyright (c) 2017-2021 Alexey Melnikov
-// 
-// This source file is free software: you can redistribute it and/or modify 
-// it under the terms of the GNU General Public License as published 
-// by the Free Software Foundation, either version 3 of the License, or 
-// (at your option) any later version. 
-// 
+//
+// This source file is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published
+// by the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
 // This source file is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of 
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the 
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
-// 
-// You should have received a copy of the GNU General Public License 
-// along with this program.  If not, see <http://www.gnu.org/licenses/>. 
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 // TODO: Delay vsync one line
 
@@ -35,7 +35,6 @@ module scandoubler_2 #(parameter LENGTH, parameter HALF_DEPTH)
 	input  [DWIDTH:0] g_in,
 	input  [DWIDTH:0] b_in,
 
-	// output interface
 	output            ce_pix_out,
 	output reg        hs_out,
 	output            vs_out,
@@ -157,7 +156,6 @@ always @(posedge clk_vid) begin
 		hbo[8:1] <= hbo[7:0];
 	end
 
-	// output counter synchronous to input and at twice the rate
 	sd_hcnt <= sd_hcnt + 1'd1;
 	if(sd_hcnt == hde_start) begin
 		sd_hcnt <= 0;

@@ -17,16 +17,11 @@ module vga_out
 	output reg    de_o
 );
 
-wire [7:0] red   = din[23:16];
-wire [7:0] green = din[15:8];
-wire [7:0] blue  = din[7:0];
+wire [7:0] red   = {din[23:16]};
+wire [7:0] green = {din[15:8]};
+wire [7:0] blue  = {din[7:0]};
 
 // http://marsee101.blog19.fc2.com/blog-entry-2311.html
-
-
-// Y  =       0.301*R + 0.586*G + 0.113*B (Y  =  0.299*R + 0.587*G + 0.114*B)
-// Pb = 128 - 0.168*R - 0.332*G + 0.500*B (Pb = -0.169*R - 0.331*G + 0.500*B)
-// Pr = 128 + 0.500*R - 0.418*G - 0.082*B (Pr =  0.500*R - 0.419*G - 0.081*B)
 
 reg  [7:0] y, pb, pr;
 reg [23:0] rgb;
@@ -67,6 +62,6 @@ always @(posedge clk) begin
 	rgb <= din2; din2 <= din1; din1 <= din;
 end
 
-assign dout = ypbpr_en ? {pr, y, pb} : rgb;
+assign dout = ypbpr_en ? {pr[7:0], y[7:0], pb[7:0]} : rgb; //reduced to 6bits per component
 
 endmodule

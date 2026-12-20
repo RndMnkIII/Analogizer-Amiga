@@ -1,0 +1,114 @@
+name: Build
+
+on:
+  push:
+    branches: [main, analogizer]
+    tags: ['v*']
+    paths-ignore: ['**.md']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Community image (raetro/sdk-docker-fpga) with Quartus Prime Lite and Cyclone V support
+  QUARTUS_IMAGE: raetro/quartus:21.1
+
+jobs:
+  # Simulation of the SNAC PS/2 keyboard/mouse bridge (fast, runs first)
+  sim:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Icarus Verilog
+        run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: Run the SNAC PS/2 testbench
+        run: |
+          sh sim/snac_ps2/run.sh | tee sim.log
+          grep -q "ALL TESTS PASSED" sim.log
+
+  build:
+    needs: sim
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Compile with Quartus
+        run: |
+          docker run --rm -v "$PWD:/build" -w /build/src/fpga "$QUARTUS_IMAGE" \
+            quartus_sh --flow compile ap_core
+
+      - name: Package for the SD card
+        run: bash pack.sh
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Amiga_Analogizer-sd
+          path: Mazamars312.Amiga_Analogizer.zip
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: quartus-reports
+          path: |
+            src/fpga/output_files/*.rpt
+            src/fpga/output_files/*.summary
+
+      # Quartus ends successfully even when timing fails, so check it here
+      - name: Check timing
+        run: |
+          summary=src/fpga/output_files/ap_core.sta.summary
+          test -f "$summary"
+          { echo '```'; cat "$summary"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if grep -qE '^Slack *: *-' "$summary"; then
+            echo "::error::Timing not met (negative slack), see the job summary"
+            exit 1
+          fi
+
+  # Publishes a release with the .zip: for a tag "v*", or for a push to main whose
+  # version in core.json has no release yet (so a release is: bump the version,
+  # add .github/release-notes/<version>.md, merge)
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: Amiga_Analogizer-sd
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            version=$(sed -n 's/.*"version": *"\([0-9][0-9.]*\)".*/\1/p' dist/Cores/Mazamars312.Amiga_Analogizer/core.json | head -n 1)
+            test -n "$version"
+            tag="v$version"
+          fi
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            if [ "$GITHUB_REF_TYPE" = tag ]; then
+              gh release upload "$tag" Mazamars312.Amiga_Analogizer.zip --repo "$GITHUB_REPOSITORY" --clobber
+            else
+              echo "Release $tag already exists: nothing to publish"
+            fi
+            exit 0
+          fi
+          notes=".github/release-notes/${tag#v}.md"
+          if [ -f "$notes" ]; then
+            args=(--notes-file "$notes")
+          else
+            args=(--generate-notes --notes "Unzip the .zip at the root of the Pocket SD card, merging the folders (do not replace them). See Analogizer.md.")
+          fi
+          gh release create "$tag" Mazamars312.Amiga_Analogizer.zip \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Amiga Analogizer ${tag#v}" "${args[@]}"

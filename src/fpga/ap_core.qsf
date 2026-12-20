@@ -42,7 +42,7 @@
 # ========================
 set_global_assignment -name ORIGINAL_QUARTUS_VERSION 18.1.1
 set_global_assignment -name PROJECT_CREATION_TIME_DATE "21:31:36  JANUARY 22, 2020"
-set_global_assignment -name LAST_QUARTUS_VERSION "18.1.0 Standard Edition"
+set_global_assignment -name LAST_QUARTUS_VERSION "24.1std.0 Lite Edition"
 set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
 set_global_assignment -name PRE_FLOW_SCRIPT_FILE "quartus_sh:apf/build_id_gen.tcl"
 set_global_assignment -name SMART_RECOMPILE ON
@@ -315,7 +315,6 @@ set_global_assignment -name GENERATE_RBF_FILE ON
 # Signal Tap Assignments
 # ======================
 set_global_assignment -name ENABLE_SIGNALTAP OFF
-set_global_assignment -name USE_SIGNALTAP_FILE txdata_mpu.stp
 
 # Power Estimation Assignments
 # ============================
@@ -732,6 +731,7 @@ set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to bridge_1wire
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to bridge_spiclk
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to bridge_spimiso
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to bridge_spimosi
+set_global_assignment -name SYSTEMVERILOG_FILE analogizer/yc_out_legacy.sv
 set_global_assignment -name VERILOG_FILE analogizer/two_button_press_detector.v
 set_global_assignment -name QIP_FILE analogizer/analogizer.qip
 set_global_assignment -name VERILOG_FILE MPU/VexRiscv.v
@@ -786,7 +786,6 @@ set_global_assignment -name VERILOG_FILE core/core_top.v
 set_global_assignment -name VERILOG_FILE core/core_bridge_cmd.v
 set_global_assignment -name SDC_FILE core/core_constraints.sdc
 set_global_assignment -name VERILOG_FILE core/io_sdram.v
-set_global_assignment -name SIGNALTAP_FILE core/stp1.stp
 set_global_assignment -name QIP_FILE core/mf_pllbase.qip
 set_global_assignment -name SIP_FILE core/mf_pllbase.sip
 set_global_assignment -name QIP_FILE core/mf_linebuf.qip
@@ -797,7 +796,5 @@ set_global_assignment -name QIP_FILE video_pll.qip
 set_global_assignment -name SIP_FILE video_pll.sip
 set_global_assignment -name VERILOG_FILE core/Analogue_video_encoder.v
 set_global_assignment -name VERILOG_FILE core/amiga/audio_final_filter.v
-set_global_assignment -name SIGNALTAP_FILE basic_analogizer_video_signals.stp
-set_global_assignment -name SIGNALTAP_FILE txdata_mpu.stp
-set_global_assignment -name SEED 2
+set_global_assignment -name VERILOG_FILE core/amiga/snac_ps2_minimig.v
 set_instance_assignment -name PARTITION_HIERARCHY root_partition -to | -section_id Top

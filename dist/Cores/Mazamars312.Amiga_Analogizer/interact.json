@@ -3,7 +3,7 @@
     "magic": "APF_VER_1",
     "variables": [
 	{
-        "name": "CPU Reset",
+        "name": "Reset Amiga",
         "id": 120,
         "type": "action",
         "enabled": true,
@@ -42,11 +42,11 @@
 			},
 			{
 				"value": "0x00000004",
-				"name": "2 Drive 1x Speed"
+				"name": "2 Drives 1x Speed"
 			},
 			{
 				"value": "0x00000005",
-				"name": "2 Drive 2x Speed"
+				"name": "2 Drives 2x Speed"
 			}
 			]
 		},
@@ -70,7 +70,7 @@
 			},
 			{
 				"value": "0x80000000",
-				"name": "Mouse/Joystick 1"
+				"name": "Mouse/Joystick"
 			},
 			{
 				"value": "0x20000000",
@@ -82,7 +82,7 @@
 			},
 			{
 				"value": "0xa0000000",
-				"name": "Mouse/CD32 1"
+				"name": "Mouse/CD32"
 			}
 			]
 		},
@@ -150,19 +150,19 @@
         "options": [
 			{
 				"value": "0x0000",
-				"name": "OG/PAL/Std"
+				"name": "ECS/PAL/Std"
 			},
 			{
 				"value": "0x0002",
-				"name": "OG/NTSC/Std"
+				"name": "ECS/NTSC/Std"
 			},
 			{
 				"value": "0x0001",
-				"name": "OCS/PAL/Turbo"
+				"name": "ECS/PAL/Turbo"
 			},
 			{
 				"value": "0x0003",
-				"name": "OCS/NTSC/Turbo"
+				"name": "ECS/NTSC/Turbo"
 			},
 			{
 				"value": "0x0010",
@@ -278,7 +278,7 @@
         "options": [
 				{
 					"value": "0x0000",
-					"name": "0 MB"
+					"name": "None"
 				},
 				{
 					"value": "0x0010",
