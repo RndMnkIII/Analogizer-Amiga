@@ -1740,11 +1740,6 @@ openFPGA_Pocket_Analogizer #(
 	.SC_fx_out                (SC_fx),
 	.pocket_blank_screen_out  (pocket_blank_screen),
 	.analogizer_osd_out       (analogizer_osd_out),
-	//Joybus (N64) pin control: not used by this core
-	.i_jb_ena                 (1'b0),
-	.i_jb_pin30_low           (1'b0),
-	.i_jb_pin31_low           (1'b0),
-	.i_jb_bank0_low           (1'b0),
 	//Video Y/C encoder
 	.CHROMA_PHASE_INC         (CHROMA_PHASE_INC),
 	.COLORBURST_RANGE         (COLORBURST_RANGE),

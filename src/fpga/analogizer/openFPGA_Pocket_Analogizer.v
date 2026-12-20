@@ -5,9 +5,6 @@
 // * 1.1              Added SOG modes: RGsB, YPbPt
 // * 1.2              Added Mike Simon Y/C module, Scandoubler SVGA Mist module.
 // * 1.3 [11/02/2025] Added Bridge interface to directly access to the Analogizer settings, now returns the settings. Added NES SNAC Zapper support.
-// * Analogizer Toolbox: entradas i_jb_* para gobernar desde fuera los pines
-//   de datos como colector abierto (mandos N64). Con i_jb_ena = 0 todo es igual
-//   que en el modulo original.
 // * 1.4 [20/08/2026] Added PS/2 Keyboard and Mouse support (hook) + NES/SNES/DB15 SNAC game adapter. Needs custom SNAC adapter. Analogizer global enable/disable is read from configuration file.
 
 // *** Analogizer R.3 adapter ***
@@ -102,11 +99,6 @@ module openFPGA_Pocket_Analogizer #(parameter MASTER_CLK_FREQ=50_000_000, parame
 
 	//Analogizer settings
 	input  wire       i_ena,
-	//Bus Joybus (N64): 1 en *_low tira de la linea, 0 la suelta
-	input  wire       i_jb_ena,
-	input  wire       i_jb_pin30_low,   //DATA1
-	input  wire       i_jb_pin31_low,   //DATA2
-	input  wire       i_jb_bank0_low,   //DATA3 y DATA4 (bank0 tiene un solo dir)
 	output wire       analogizer_ena_out,
 	output wire [4:0] snac_game_cont_type_out,
 	output wire [3:0] snac_cont_assignment_out,
@@ -498,13 +490,13 @@ scanlines_analogizer #(0) VGA_scanlines
 	.ce_out()
 );
 
-	//Pines de datos: los gobierna el modulo SNAC o, con i_jb_ena, el bus Joybus
-	wire       bk0_dir = i_jb_ena ? i_jb_bank0_low : CART_BK0_DIR;
-	wire [7:4] bk0_out = i_jb_ena ? 4'h0           : CART_BK0_OUT;
-	wire       p30_dir = i_jb_ena ? i_jb_pin30_low : CART_PIN30_DIR;
-	wire       p30_out = i_jb_ena ? 1'b0           : CART_PIN30_OUT;
-	wire       p31_dir = i_jb_ena ? i_jb_pin31_low : CART_PIN31_DIR;
-	wire       p31_out = i_jb_ena ? 1'b0           : CART_PIN31_OUT;
+	//Pines de datos: los gobierna el modulo SNAC
+	wire       bk0_dir = CART_BK0_DIR;
+	wire [7:4] bk0_out = CART_BK0_OUT;
+	wire       p30_dir = CART_PIN30_DIR;
+	wire       p30_out = CART_PIN30_OUT;
+	wire       p31_dir = CART_PIN31_DIR;
+	wire       p31_out = CART_PIN31_OUT;
 
 	//infer tri-state buffers for cartridge data signals
 	//BK0
