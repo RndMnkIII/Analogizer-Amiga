@@ -1,4 +1,4 @@
-# Commodore Amiga core for Analogue Pocket
+# Amiga core for Analogue Pocket - Analogizer edition
 
 > **Analogizer edition:** this tree adds Analogizer video, SNAC pads and PS/2 keyboard/mouse support on top of upstream 0.2.4. See [Analogizer.md](Analogizer.md).
 
