@@ -82,7 +82,7 @@ jobs:
   # add .github/release-notes/<version>.md, merge)
   release:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/analogizer-v2'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -99,6 +99,11 @@ jobs:
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             tag="$GITHUB_REF_NAME"
+          elif [ "$GITHUB_REF_NAME" = analogizer-v2 ]; then
+            # pre-release from the branch: the tag name is in .github/prerelease-tag (no file: nothing to publish)
+            if [ ! -f .github/prerelease-tag ]; then echo "No .github/prerelease-tag: nothing to publish"; exit 0; fi
+            tag=$(tr -d ' \r\n' < .github/prerelease-tag)
+            test -n "$tag"
           else
             version=$(sed -n 's/.*"version": *"\([0-9][0-9.]*\)".*/\1/p' dist/Cores/Mazamars312.Amiga_Analogizer/core.json | head -n 1)
             test -n "$version"
