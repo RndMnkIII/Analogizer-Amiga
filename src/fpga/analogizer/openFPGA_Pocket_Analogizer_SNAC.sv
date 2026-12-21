@@ -463,7 +463,13 @@ pcengine_game_controller_multitap #(.MASTER_CLK_FREQ(MASTER_CLK_FREQ)) pcegmutit
         .ps2_code_new (kbd_code_new_i),
         .ps2_code     (o_ps2_code)
     );
-    assign o_ps2_code_new = kbd_code_new_i & ~mouse_busy;
+    // ps2_keyboard.vhd's ps2_code_new is a LEVEL (high from the end of a byte
+    // until the next byte starts): turn its rising edge into a one-clock pulse,
+    // otherwise every clock re-delivers the same code (a break "F0 xx" then
+    // reads its "xx" again as a new make and the key sticks with auto-repeat).
+    reg kbd_code_new_d = 1'b1;
+    always @(posedge i_clk) kbd_code_new_d <= kbd_code_new_i;
+    assign o_ps2_code_new = kbd_code_new_i & ~kbd_code_new_d & ~mouse_busy;
 
     //=========================================================================
     // PS/2 Mouse SNAC

@@ -9,7 +9,12 @@ module tb;
 
     reg        rst = 1;
     reg  [4:0] snac_type = 5'h00;
-    reg        kbd_new = 0;  reg [7:0] kbd_code = 0;
+    // ps2_keyboard.vhd flag: a LEVEL, low while a byte is received, high after it
+    reg        kbd_flag = 1; reg [7:0] kbd_code = 0;
+    // same edge detector as openFPGA_Pocket_Analogizer_SNAC.sv
+    reg        kbd_flag_d = 1;
+    always @(posedge clk_in) kbd_flag_d <= kbd_flag;
+    wire       kbd_new = kbd_flag & ~kbd_flag_d;
     reg        mouse_valid = 0; reg [2:0] mouse_btn = 0;
     reg signed [8:0] mouse_dx = 0, mouse_dy = 0;
     reg signed [4:0] mouse_dz = 0;
@@ -55,7 +60,9 @@ module tb;
     task wait_sys(input integer n); begin repeat (n) @(posedge clk_sys); end endtask
 
     task ps2(input [7:0] c); begin
-        @(posedge clk_in); kbd_code <= c; kbd_new <= 1; @(posedge clk_in); kbd_new <= 0;
+        @(posedge clk_in); kbd_flag <= 0;              // byte being received
+        repeat (20) @(posedge clk_in);
+        kbd_code <= c; kbd_flag <= 1;                  // stays high until the next byte
         wait_sys(60);
     end endtask
 
