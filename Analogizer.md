@@ -106,3 +106,21 @@ disabled in `ap_core.qsf`.
   adjust after trying a real mouse.
 * Wheel direction and a PS/2 keyboard with Spanish layout keys (`<>`, `ñ`, `ç`)
   follow the firmware's HID table and need a check on real hardware.
+
+## Branch `cache-fix`: two-step read hit in the CPU cache
+
+`cpu_cache_new.v` (the MiSTer CPU cache) compared the tags and selected the data
+of the hit way in the same clk_114 cycle (tag RAM -> compare -> 4-way mux ->
+`cpu_dat_r`), which did not meet 113.5 MHz on the Pocket's Cyclone V (speed
+grade 8). In this branch `READ` compares the tags and registers which way hit,
+and the new state `READ2` takes the data from that way and acknowledges.
+
+* A read hit takes one more clk_114 cycle (8.8 ns). Misses, line fills, writes,
+  snoops and cache clears are unchanged.
+* The chipset (video, copper, blitter, audio, disk DMA) does not use this cache.
+  In 68000 mode only Fast RAM goes through it; in 68020 mode also Chip RAM and
+  Kickstart with the turbo options.
+* `sim/cpu_cache/run.sh` runs the original and the modified cache on the same
+  random sequence of reads, writes, snoops (also during reads), inhibited reads
+  and cache clears, with frequent tag conflicts, and checks both against a
+  reference memory (5 seeds of 20000 operations each, also in CI).
