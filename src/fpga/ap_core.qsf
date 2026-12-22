@@ -302,6 +302,11 @@ set_global_assignment -name PHYSICAL_SYNTHESIS_COMBO_LOGIC ON
 set_global_assignment -name PHYSICAL_SYNTHESIS_REGISTER_DUPLICATION ON
 set_global_assignment -name PHYSICAL_SYNTHESIS_REGISTER_RETIMING ON
 set_global_assignment -name ROUTER_TIMING_OPTIMIZATION_LEVEL MAXIMUM
+# keep the cache output registers (read data and ack to the 28 MHz CPU) at the
+# clk_114 -> clk_sys boundary: retiming them backwards puts cache logic into the
+# 8.8 ns crossing window
+set_instance_assignment -name DONT_RETIME ON -to "core_top:ic|sdram_ctrl:ram1|cpu_cache_new:cpu_cache|cpu_dat_r*"
+set_instance_assignment -name DONT_RETIME ON -to "core_top:ic|sdram_ctrl:ram1|cpu_cache_new:cpu_cache|cpu_ack"
 set_global_assignment -name MUX_RESTRUCTURE OFF
 
 # Fitter Assignments
