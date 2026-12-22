@@ -378,6 +378,11 @@ module snac_ps2_minimig #(
         typ_s0 <= snac_type;  typ_s1 <= typ_s0;
     end
     wire k_pulse = k_s[2] ^ k_s[1];
+    // register the code in clk_sys one cycle before k_pulse, so the keycode
+    // table and the key state are fed from a clk_sys register instead of
+    // straight from the clk_in (114 MHz) register (kh_code is stable by then)
+    reg [7:0] ks_code = 8'd0;
+    always @(posedge clk_sys) if (k_s[1] ^ k_s[0]) ks_code <= kh_code;
     wire m_pulse = m_s[2] ^ m_s[1];
 
     // types 0x0C..0x0F = PS/2 K&M (+ NES / SNES / DB15 pass-thru)
@@ -390,7 +395,7 @@ module snac_ps2_minimig #(
     wire       kv;
     wire [7:0] kd;
     snac_ps2_kbd_to_amiga kbd (
-        .clk(clk_sys), .en(km_en), .code_new(k_pulse), .code(kh_code),
+        .clk(clk_sys), .en(km_en), .code_new(k_pulse), .code(ks_code),
         .ev_valid(kv), .ev_data(kd), .caps_on(kbd_caps));
 
     //----------------------------------------------------------------- mouse
