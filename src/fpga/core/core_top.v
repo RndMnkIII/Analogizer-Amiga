@@ -1597,6 +1597,7 @@ wire  [3:0] snac_cont_assignment;
 wire  [3:0] analogizer_video_type;
 wire        pocket_blank_screen;
 wire        analogizer_osd_out;
+wire        snac_kbd_caps;      // Caps Lock state from snac_ps2_minimig (keyboard LED)
 
 wire ANALOGIZER_DE = ~(~hde || ~vde);   // active video, before the OSD
 
@@ -1671,6 +1672,7 @@ openFPGA_Pocket_Analogizer #(
 	//debug
 	.o_stb                    (),
 	//PS/2 keyboard (scan codes) and mouse (decoded packets)
+	.i_kbd_caps               (snac_kbd_caps),
 	.o_ps2_code_new           (ps2_code_new),
 	.o_ps2_code               (ps2_code),
 	.o_mouse_valid            (snac_mouse_valid),
@@ -1711,6 +1713,7 @@ snac_ps2_minimig snac_ps2 (
 	.mm_type      (mm_kbd_mouse_type),
 	.mm_data      (mm_kbd_mouse_data),
 	.mm_btn       (mm_mouse_buttons),
+	.kbd_caps     (snac_kbd_caps),
 	.snac_km_on   (snac_km_on),
 	.snac_mouse_on(snac_mouse_on)
 );

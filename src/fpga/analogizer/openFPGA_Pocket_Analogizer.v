@@ -133,6 +133,7 @@ module openFPGA_Pocket_Analogizer #(parameter MASTER_CLK_FREQ=50_000_000, parame
 	output  wire            cart_tran_pin31_dir,
     output wire o_stb,
 	//PS/2 Keyboard SNAC interface decoded
+    input  wire       i_kbd_caps,       // Caps Lock state -> PS/2 keyboard LED
     output wire       o_ps2_code_new,
     output wire [7:0] o_ps2_code,
      //PS/2 Mouse SNAC interface decoded
@@ -259,6 +260,7 @@ assign analogizer_osd_out        = analogizer_osd_out2;
     	.o_stb(o_stb),
 
 		//PS/2 Keyboard SNAC: scancodes
+		.i_kbd_caps(i_kbd_caps),
 		.o_ps2_code_new(o_ps2_code_new),
 		.o_ps2_code(o_ps2_code),
 

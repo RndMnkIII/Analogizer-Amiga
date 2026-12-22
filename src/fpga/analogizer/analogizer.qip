@@ -8,3 +8,4 @@ set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) pcengin
 set_global_assignment -name VHDL_FILE [file join $::quartus(qip_path) ps2_keyboard.vhd]
 set_global_assignment -name VHDL_FILE [file join $::quartus(qip_path) debounce.vhd]
 set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) ps2_mouse.sv]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) ps2_kbd_leds.sv]

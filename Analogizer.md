@@ -71,13 +71,23 @@ port 2.
   keyboards behave alike. Typematic repeats are filtered (the Amiga does its own
   repeat), Pause/Break and Print Screen are ignored, left/right Ctrl share the
   Amiga Ctrl key, the left/right Windows keys are the left/right Amiga keys.
+* **Caps Lock** works like on an Amiga keyboard: each press toggles the lock
+  (the Amiga gets 62 when it turns on and E2 when it turns off).
+* **Keyboard LEDs**: the core sends the PS/2 "set LEDs" command (ED) to the
+  keyboard: Caps Lock follows the lock, Num Lock stays on (the Amiga keypad always
+  types numbers, so the Num Lock key does nothing), Scroll Lock stays off. It is
+  sent at start-up, when the keyboard is plugged in or resets, and on every Caps
+  Lock change. While the command drives the lines the mouse is held (inhibited)
+  and the chained pad is not read, for about 3 ms.
 * **Mouse**: counts are passed 1:1 and rate limited to 12 counts per axis per 2 ms
   (same as the firmware, so a fast flick cannot alias in the Amiga's
   once-per-frame counter). While a PS/2 mouse is present the dock mouse movement is
   ignored (its buttons still work) and the pointer continues from where the dock
   mouse left it. The wheel is delivered to the scroll register.
-* The Pocket menu (OSD) is still driven by the Pocket buttons / dock keyboard;
-  the SNAC keyboard only types into the Amiga.
+* The Pocket menu is still driven by the Pocket buttons / dock keyboard;
+  the SNAC keyboard only types into the Amiga. In the branch
+  `analogizer-without-osd-and-cpu-fix` the on-screen display (virtual keyboard)
+  is removed.
 
 ## Build
 

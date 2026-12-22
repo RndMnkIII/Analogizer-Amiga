@@ -27,6 +27,7 @@ jobs:
         run: |
           sh sim/snac_ps2/run.sh | tee sim.log
           grep -q "ALL TESTS PASSED" sim.log
+          grep -q "ALL LED TESTS PASSED" sim.log
 
   build:
     needs: sim
