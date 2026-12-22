@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main, analogizer, analogizer-v2]
+    branches: [main, analogizer, analogizer-v2, analogizer-without-osd-and-cpu-fix]
     tags: ['v*']
     paths-ignore: ['**.md']
   pull_request:
@@ -53,6 +53,8 @@ jobs:
           report_timing -setup -npaths 40 -detail summary -file worst_setup.txt
           report_timing -hold  -npaths 20 -detail summary -file worst_hold.txt
           report_timing -setup -npaths 5  -detail full_path -file worst_setup_full.txt
+          report_timing -setup -npaths 20000 -detail summary -file all_setup.txt
+          report_timing -hold  -npaths 5000  -detail summary -file all_hold.txt
           project_close
           TCL
           docker run --rm -v "$PWD:/build" -w /build/src/fpga "$QUARTUS_IMAGE" \
@@ -62,6 +64,13 @@ jobs:
           echo "=== WORST SETUP ===";        cut -c1-260 worst_setup.txt
           echo "=== WORST HOLD ===";         cut -c1-260 worst_hold.txt
           echo "=== WORST SETUP, FULL ===";  cut -c1-200 worst_setup_full.txt | head -300
+          # failing endpoints grouped by register (bit index removed): count, worst slack, from -> to clock
+          for f in all_setup all_hold; do
+            echo "=== FAILING ENDPOINTS ($f) ==="
+            awk -F';' '$2+0<0 { to=$4; gsub(/ /,"",to); gsub(/\[[0-9]+\]/,"[*]",to); fr=$5; gsub(/.*general/,"g",fr); gsub(/\.gpll.*/,"",fr); tc=$6; gsub(/.*general/,"g",tc); gsub(/\.gpll.*/,"",tc);
+                 k=to" ("fr"->"tc")"; n[k]++; if(!(k in w)||$2+0<w[k]) w[k]=$2+0 }
+                 END { for(k in n) printf "%9.3f %6d %s\n", w[k], n[k], k }' $f.txt | sort -g | head -80
+          done
 
       - name: Package for the SD card
         run: bash pack.sh

@@ -737,7 +737,6 @@ set_global_assignment -name VERILOG_FILE MPU/VexRiscv.v
 set_global_assignment -name QIP_FILE MPU/uart_fifo.qip
 set_global_assignment -name VERILOG_FILE MPU/substitute_mcu_apf.v
 set_global_assignment -name VHDL_FILE MPU/simple_uart.vhd
-set_global_assignment -name VERILOG_FILE MPU/osd.v
 set_global_assignment -name QIP_FILE MPU/imem_bram.qip
 set_global_assignment -name VERILOG_FILE MPU/controller_rom.v
 set_global_assignment -name VERILOG_FILE MPU/arb_apf_mpu_controller.v

@@ -1172,99 +1172,24 @@ Analogue_video_encoder Analogue_video_encoder(
 	.video_skip						( video_skip				)
 );
 
-//start of OSD switcher
-//detects a long press of 2 seconds of SELECT+START buttons in game controllers P1 or P2.
-// wire detection_done;
-// two_button_press_detector alternate_osd_output(
-//     .clk            (clk_sys), // System clock at 28.375160 MHz
-//     .reset          (~reset_n), // Reset signal
-//     .button1        (p1_controls[15]|p2_controls[15]), // First button input
-//     .button2        (p1_controls[14]|p2_controls[14]), // Second button input
-//     .detection_done (detection_done) // Output signal when both buttons are pressed for 2 seconds
-// );
+// OSD removed in this branch (analogizer-without-osd-and-cpu-fix): it used a
+// clock chosen by logic (clk_114 / video_rgb_clock) and its paths failed hold.
+// Video goes straight to the Pocket and to the Analogizer. The MPU still drives
+// io_osd, which is now left unconnected.
 
-// always @(posedge clk_sys) begin
-// 	if (detection_done) begin
-// 		// Cada vez que se detecta la pulsación, se cambia la salida del OSD
-// 		analogizer_osd_out <= ~analogizer_osd_out; 
-// 	end
-// end
+// Pocket video output
+assign video_rgb = video_rgb_reg;
+assign video_hs  = video_hs_i_reg;
+assign video_vs  = video_vs_i_reg;
+assign video_de  = video_de_reg;
 
-
-
-
-wire [23:0] video_rgb_osd;
-wire 		video_hs_osd;
-wire 		video_vs_osd;
-wire 		video_hb_osd;
-wire 		video_vb_osd;
-wire 		video_de_osd;
-
-osd osd
-(
-	.clk_sys	(clk_114), //clk_sys
-
-	.io_osd		(io_osd),
-	.io_strobe	(io_strobe),
-	.io_din		(io_din),
-	.clk_video	(analogizer_osd_out ? clk_114 : video_rgb_clock),
-	.din		(analogizer_osd_out ? {r,g,b} : video_rgb_reg),
-	.hb_in		(analogizer_osd_out ? ~hde : 1'b0),
-	.vb_in		(analogizer_osd_out ? ~vde : 1'b0),
-	.hs_in		(analogizer_osd_out ? ~hs : video_hs_i_reg),
-	.vs_in		(analogizer_osd_out ? ~vs : video_vs_i_reg),
-	.de_in		(analogizer_osd_out ? ANALOGIZER_DE : video_de_reg),
-	.ce_pix_wire(analogizer_osd_out ? ce_pix_scandoubler : ce_pix),
-
-	.dout		(video_rgb_osd),
-	.hs_out		(video_hs_osd),
-	.vs_out		(video_vs_osd),
-	.hb_out     (video_hb_osd), //only used by Analogizer
-	.vb_out	    (video_vb_osd), //only used by Analogizer
-	.de_out		(video_de_osd)
-);
-
-
-// osd osd
-// (
-// 	.clk_sys		(clk_sys),
-
-// 	.io_osd		(io_osd),
-// 	.io_strobe	(io_strobe),
-// 	.io_din		(io_din),
-// 	.clk_video	(video_rgb_clock),
-// 	.din			(video_rgb_reg),
-// 	.hs_in		(video_hs_i_reg),
-// 	.vs_in		(video_vs_i_reg),
-// 	.de_in		(video_de_reg),
-// 	.ce_pix_wire(ce_pix),
-
-// 	.dout			(video_rgb),
-// 	.hs_out		(video_hs),
-// 	.vs_out		(video_vs),
-// 	.de_out		(video_de)
-// );
-
-// //Pocket video output
-assign video_rgb = ~analogizer_osd_out ? video_rgb_osd : video_rgb_reg;
-assign video_hs  = ~analogizer_osd_out ? video_hs_osd  : video_hs_i_reg;
-assign video_vs  = ~analogizer_osd_out ? video_vs_osd  : video_vs_i_reg;
-assign video_de  = ~analogizer_osd_out ? video_de_osd  : video_de_reg;
-
-
-// assign video_rgb = video_rgb_reg;
-// assign video_hs  = video_hs_i_reg;
-// assign video_vs  = video_vs_i_reg;
-// assign video_de  = video_de_reg;
-
-// //Analogizer video output
-assign video_rgb_analogizer = analogizer_osd_out ? video_rgb_osd : {r,g,b};
-assign video_hs_analogizer  = analogizer_osd_out ? video_hs_osd  : ~hs;
-assign video_vs_analogizer  = analogizer_osd_out ? video_vs_osd  : ~vs;                
-assign ANALOGIZER_DE2       = analogizer_osd_out ? video_de_osd  : ANALOGIZER_DE;       
-assign video_hb_analogizer  = analogizer_osd_out ? video_hb_osd  : ~hde;      
-assign video_vb_analogizer  = analogizer_osd_out ? video_vb_osd  : ~vde;               
-// //end of OSD switcher
+// Analogizer video output
+assign video_rgb_analogizer = {r,g,b};
+assign video_hs_analogizer  = ~hs;
+assign video_vs_analogizer  = ~vs;
+assign ANALOGIZER_DE2       = ANALOGIZER_DE;
+assign video_hb_analogizer  = ~hde;
+assign video_vb_analogizer  = ~vde;
 
 
 
