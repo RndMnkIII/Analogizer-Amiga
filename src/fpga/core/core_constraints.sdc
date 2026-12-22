@@ -18,6 +18,32 @@ set_clock_groups -asynchronous \
  -group { clk_74b } \
  -group $core_pll_clks
 
+# CPU / chipset -> SDRAM controller multicycle paths, taken from the original
+# MiSTer Minimig-AGA constraints (Minimig.sdc), with the instance names of this
+# port (emu -> ic). The CPU (cpu_wrapper) and the chipset run on clk_sys
+# (28.375 MHz) and the SDRAM controller (ram1) on clk_114 (113.5 MHz), 4:1 from
+# the same PLL. The controller samples those signals with a 2-cycle setup
+# window, as in MiSTer; the Pocket port had lost these lines.
+set_multicycle_path -from {ic|cpu_wrapper|cpu_inst*} -to {ic|ram*} -setup 2
+set_multicycle_path -from {ic|cpu_wrapper|cpu_inst*} -to {ic|ram*} -hold 1
+set_multicycle_path -from {ic|amiga_clk|cck*} -to {ic|ram1|*} -setup 2
+set_multicycle_path -from {ic|amiga_clk|cck*} -to {ic|ram1|*} -hold 1
+set_multicycle_path -from {ic|amiga_clk|c1*}  -to {ic|ram1|*} -setup 2
+set_multicycle_path -from {ic|amiga_clk|c1*}  -to {ic|ram1|*} -hold 1
+set_multicycle_path -from {ic|amiga_clk|c3*}  -to {ic|ram1|*} -setup 2
+set_multicycle_path -from {ic|amiga_clk|c3*}  -to {ic|ram1|*} -hold 1
+set_multicycle_path -from {ic|minimig|*}      -to {ic|ram1|*} -setup 2
+set_multicycle_path -from {ic|minimig|*}      -to {ic|ram1|*} -hold 1
+set_multicycle_path -from {ic|fastchip|akiko|*} -to {ic|ram1|*} -setup 2
+set_multicycle_path -from {ic|fastchip|akiko|*} -to {ic|ram1|*} -hold 1
+
+# clk_sys (28 MHz) -> clk_114 (114 MHz), also from Minimig.sdc (there: PLL
+# counter[1] -> counter[0]; here Quartus names them general[1] -> general[0])
+set clk_28  [get_clocks {ic|pll|pll_inst|altera_pll_i|general\[1\].gpll~PLL_OUTPUT_COUNTER|divclk}]
+set clk_114 [get_clocks {ic|pll|pll_inst|altera_pll_i|general\[0\].gpll~PLL_OUTPUT_COUNTER|divclk}]
+set_multicycle_path -setup 2 -from $clk_28 -to $clk_114
+set_multicycle_path -hold 1  -from $clk_28 -to $clk_114
+
 set dram_chip_clk "ic|pll|pll_inst|altera_pll_i|counter[0].gpll~PLL_OUTPUT_COUNTER|divclk"
 set dram_cont_clk "ic|pll|pll_inst|altera_pll_i|counter[1].gpll~PLL_OUTPUT_COUNTER|divclk"
 

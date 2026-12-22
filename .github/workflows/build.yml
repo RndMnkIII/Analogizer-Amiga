@@ -61,6 +61,7 @@ jobs:
           docker run --rm -v "$PWD:/build" -w /build/src/fpga "$QUARTUS_IMAGE" \
             quartus_sta -t worst_paths.tcl
           cd src/fpga
+          echo "=== SDC WARNINGS ==="; grep -i -E "ignored|not an object|no matches|empty collection" output_files/ap_core.sta.rpt | sort | uniq -c | head -40 || true
           echo "=== SUMMARY ===";            cat output_files/ap_core.sta.summary
           echo "=== WORST SETUP ===";        cut -c1-260 worst_setup.txt
           echo "=== WORST HOLD ===";         cut -c1-260 worst_hold.txt
