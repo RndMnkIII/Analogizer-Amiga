@@ -50,6 +50,8 @@ set_multicycle_path -hold 1  -from $clk_28 -to $clk_114
 # room on the cache (clk_114) and CPU (clk_sys) paths of this speed grade 8 part.
 if {$::quartus(nameofexecutable) == "quartus_fit"} {
 	set_clock_uncertainty -add -setup -from $core_pll_clks -to $core_pll_clks 0.4
+	# clk_114 internal paths (CPU cache tag RAM -> read data mux): more margin
+	set_clock_uncertainty -add -setup -from $clk_114 -to $clk_114 0.8
 }
 
 set dram_chip_clk "ic|pll|pll_inst|altera_pll_i|counter[0].gpll~PLL_OUTPUT_COUNTER|divclk"
