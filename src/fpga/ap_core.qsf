@@ -744,6 +744,7 @@ set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to bridge_spimiso
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to bridge_spimosi
 set_global_assignment -name VERILOG_FILE analogizer/two_button_press_detector.v
 set_global_assignment -name QIP_FILE analogizer/analogizer.qip
+set_global_assignment -name VERILOG_FILE MPU/osd.v
 set_global_assignment -name VERILOG_FILE MPU/VexRiscv.v
 set_global_assignment -name QIP_FILE MPU/uart_fifo.qip
 set_global_assignment -name VERILOG_FILE MPU/substitute_mcu_apf.v

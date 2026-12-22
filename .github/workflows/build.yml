@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main, analogizer, analogizer-v2, analogizer-without-osd-and-cpu-fix, cache-fix]
+    branches: [main, analogizer, analogizer-v2, analogizer-without-osd-and-cpu-fix, cache-fix, osd-crt]
     tags: ['v*']
     paths-ignore: ['**.md']
   pull_request:
@@ -30,6 +30,8 @@ jobs:
           grep -q "ALL LED TESTS PASSED" sim.log
           sh sim/cpu_cache/run.sh | tee cache.log
           test "$(grep -c 'CACHE EQUIVALENCE PASSED' cache.log)" -eq 5
+          sh sim/linedbl/run.sh | tee linedbl.log
+          grep -q "ALL LINEDBL TESTS PASSED" linedbl.log
 
   build:
     needs: sim

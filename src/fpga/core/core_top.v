@@ -1127,15 +1127,54 @@ cpu_wrapper cpu_wrapper
 	wire 				video_hs_i_reg;
 	wire 				video_vs_i_reg;
 	wire 				video_de_reg;
-	wire 				hs_buf = hs;
-	wire 				vs_buf = vs;
-	wire 				hblank_i_buf = hblank_i;
-	wire 				vblank_i_buf = vblank_i;
+	//--------------------------------------------------------------------
+	// OSD (menu / virtual keyboard) on clk_114 only, overlaid once on the
+	// Amiga picture and shown on both the Pocket (encoder below) and the
+	// Analogizer. osd.v delays the colour and every sync by the same 4 clocks.
+	//--------------------------------------------------------------------
+	wire [23:0] osd_rgb;
+	wire        osd_hs, osd_vs, osd_hb, osd_vb, osd_de;
+
+	osd osd
+	(
+		.clk_sys     (clk_114),
+		.io_osd      (io_osd),
+		.io_strobe   (io_strobe),
+		.io_din      (io_din),
+		.clk_video   (clk_114),
+		.din         ({r,g,b}),
+		.hb_in       (~hde),
+		.vb_in       (~vde),
+		.hs_in       (~hs),
+		.vs_in       (~vs),
+		.de_in       (ANALOGIZER_DE),
+		.ce_pix_wire (ce_pix_scandoubler),
+		.dout        (osd_rgb),
+		.hb_out      (osd_hb),
+		.vb_out      (osd_vb),
+		.de_out      (osd_de),
+		.vs_out      (osd_vs),
+		.hs_out      (osd_hs),
+		.osd_status  ()
+	);
+
+	// the Pocket encoder takes the raw syncs/blanks: delay them by the same 4 clocks
+	reg [3:0] hs_d = 4'hF, vs_d = 4'hF, hbl_d = 4'h0, vbl_d = 4'h0;
+	always @(posedge clk_114) begin
+		hs_d  <= {hs_d[2:0],  hs};
+		vs_d  <= {vs_d[2:0],  vs};
+		hbl_d <= {hbl_d[2:0], hblank_i};
+		vbl_d <= {vbl_d[2:0], vblank_i};
+	end
+	wire 				hs_buf = hs_d[3];
+	wire 				vs_buf = vs_d[3];
+	wire 				hblank_i_buf = hbl_d[3];
+	wire 				vblank_i_buf = vbl_d[3];
 
 	//Analogizer can intercept color data to blank the Pocket screen while Analogizer ouput is active
-	wire [7:0]		r_buf = pocket_blank_screen ? 8'h0 : r; 
-	wire [7:0]		g_buf = pocket_blank_screen ? 8'h0 : g;
-	wire [7:0]		b_buf = pocket_blank_screen ? 8'h0 : b;	
+	wire [7:0]		r_buf = pocket_blank_screen ? 8'h0 : osd_rgb[23:16];
+	wire [7:0]		g_buf = pocket_blank_screen ? 8'h0 : osd_rgb[15:8];
+	wire [7:0]		b_buf = pocket_blank_screen ? 8'h0 : osd_rgb[7:0];
 	// wire [7:0]		r_buf = r; 
 	// wire [7:0]		g_buf = g;
 	// wire [7:0]		b_buf = b;	
@@ -1172,24 +1211,19 @@ Analogue_video_encoder Analogue_video_encoder(
 	.video_skip						( video_skip				)
 );
 
-// OSD removed in this branch (analogizer-without-osd-and-cpu-fix): it used a
-// clock chosen by logic (clk_114 / video_rgb_clock) and its paths failed hold.
-// Video goes straight to the Pocket and to the Analogizer. The MPU still drives
-// io_osd, which is now left unconnected.
-
-// Pocket video output
+// Pocket video output (the OSD is already in the encoder input)
 assign video_rgb = video_rgb_reg;
 assign video_hs  = video_hs_i_reg;
 assign video_vs  = video_vs_i_reg;
 assign video_de  = video_de_reg;
 
-// Analogizer video output
-assign video_rgb_analogizer = {r,g,b};
-assign video_hs_analogizer  = ~hs;
-assign video_vs_analogizer  = ~vs;
-assign ANALOGIZER_DE2       = ANALOGIZER_DE;
-assign video_hb_analogizer  = ~hde;
-assign video_vb_analogizer  = ~vde;
+// Analogizer video output, with the OSD
+assign video_rgb_analogizer = osd_rgb;
+assign video_hs_analogizer  = osd_hs;
+assign video_vs_analogizer  = osd_vs;
+assign ANALOGIZER_DE2       = osd_de;
+assign video_hb_analogizer  = osd_hb;
+assign video_vb_analogizer  = osd_vb;
 
 
 

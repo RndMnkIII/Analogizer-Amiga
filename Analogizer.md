@@ -28,7 +28,7 @@ address `0xF7000000`), written with the Analogizer Toolbox / Configurator. One
 |---------|---------|
 | `[4:0]` | SNAC type (table below) |
 | `[9:6]` | Pad assignment: 0 SNAC P1 -> Pocket P1, 1 SNAC P1 -> Pocket P2, 2 P1->P1 and P2->P2, 3 swapped |
-| `[13:10]` | Video: 0 RGBS, 1 RGsB, 2 YPbPr (any other value gives no picture) |
+| `[13:10]` | Video: 0 RGBS, 1 RGsB, 2 YPbPr (15 kHz); 5 SVGA, 6 SVGA + 25 % scanlines, 7 SVGA + 50 % scanlines (31 kHz) |
 | `[14]`  | Blank the Pocket screen |
 | `[15]`  | OSD also on the analog output |
 
@@ -124,3 +124,16 @@ and the new state `READ2` takes the data from that way and acknowledges.
   random sequence of reads, writes, snoops (also during reads), inhibited reads
   and cache clears, with frequent tag conflicts, and checks both against a
   reference memory (5 seeds of 20000 operations each, also in CI).
+
+## Branch `osd-crt`: OSD on both screens, SVGA output
+
+* The OSD (menu / virtual keyboard) runs on clk_114 only and is overlaid once on
+  the Amiga picture: it is shown on the Pocket screen/Dock and on the Analogizer.
+* SVGA (video types 5/6/7): `linedbl_sd.sv`, a plain line doubler (no HQ2x):
+  each line is stored once (2 x 2048 x 26 bits) and output twice at double rate,
+  with 0/25/50 % scanlines on the second copy. Interlaced modes are doubled field
+  by field (bob). PAL gives 31.25 kHz / 50 Hz: not every VGA monitor takes 50 Hz.
+* Native 31 kHz Amiga modes (productivity, multiscan, DblPAL, DblNTSC) are
+  detected from the line length and passed through without doubling or
+  scanlines; the doubler comes back after 4 lines of 15 kHz.
+* Tests: `sim/linedbl/run.sh`.

@@ -337,6 +337,14 @@ end
 				VsyncOut = YPbPr_sync; //to DAC SYNC pin, SWITCH SOG ON
 				BLANKnOut = 1'b1; //ADV7123 needs this
 			end
+			4'h5, 4'h6, 4'h7, 4'h8, 4'h9: begin //SVGA 31 kHz (line doubler, or pass-through if already 31 kHz)
+				Rout = SD_R[7:2];
+				Gout = SD_G[7:2];
+				Bout = SD_B[7:2];
+				HsyncOut = ~SD_HS;            // VGA: negative syncs
+				VsyncOut = ~SD_VS;
+				BLANKnOut = SD_DE;
+			end
 			default: begin
 				Rout = 6'h0;
 				Gout = 6'h0;
@@ -347,6 +355,33 @@ end
 			end
 		endcase
 	end
+
+	//-----------------------------------------------------------------
+	// SVGA: minimal line doubler with scanlines (5: none, 6: 25 %, 7+: 50 %)
+	//-----------------------------------------------------------------
+	wire [7:0] SD_R, SD_G, SD_B;
+	wire       SD_HS, SD_VS, SD_DE, SD_NATIVE31;
+	reg  [1:0] sd_scanlines;
+	always @(posedge i_clk)
+		sd_scanlines <= (analogizer_video_type == 4'h5) ? 2'd0 :
+		                (analogizer_video_type == 4'h6) ? 2'd1 : 2'd2;
+
+	linedbl_sd #(.NATIVE_CLKS(MASTER_CLK_FREQ / 21000)) svga_sd
+	(
+		.clk       (i_clk),
+		.ce_in     (CE),
+		.din       ({R_fix, G_fix, B_fix}),
+		.hs_in     (HS),
+		.vs_in     (VS),
+		.hbl_in    (HBL),
+		.vbl_in    (VBL),
+		.scanlines (sd_scanlines),
+		.dout      ({SD_R, SD_G, SD_B}),
+		.hs_out    (SD_HS),
+		.vs_out    (SD_VS),
+		.de_out    (SD_DE),
+		.native31  (SD_NATIVE31)
+	);
 
 	wire YPbPr_sync, YPbPr_blank;
 	vga_out ybpr_video
