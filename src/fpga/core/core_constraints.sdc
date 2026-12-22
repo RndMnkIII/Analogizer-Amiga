@@ -44,6 +44,14 @@ set clk_114 [get_clocks {ic|pll|pll_inst|altera_pll_i|general\[0\].gpll~PLL_OUTP
 set_multicycle_path -setup 2 -from $clk_28 -to $clk_114
 set_multicycle_path -hold 1  -from $clk_28 -to $clk_114
 
+# Fitter-only margin, as in the original MiSTer Minimig.sdc (0.4 ns of extra
+# setup uncertainty on the core PLL clocks while fitting; the timing analysis
+# after the fit uses the real constraints above). Pushes the fitter to leave
+# room on the cache (clk_114) and CPU (clk_sys) paths of this speed grade 8 part.
+if {$::quartus(nameofexecutable) == "quartus_fit"} {
+	set_clock_uncertainty -add -setup -from $core_pll_clks -to $core_pll_clks 0.4
+}
+
 set dram_chip_clk "ic|pll|pll_inst|altera_pll_i|counter[0].gpll~PLL_OUTPUT_COUNTER|divclk"
 set dram_cont_clk "ic|pll|pll_inst|altera_pll_i|counter[1].gpll~PLL_OUTPUT_COUNTER|divclk"
 
