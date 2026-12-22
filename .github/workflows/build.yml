@@ -64,6 +64,7 @@ jobs:
             quartus_sta -t worst_paths.tcl
           cd src/fpga
           echo "=== SDC WARNINGS ==="; grep -i -E "ignored|not an object|no matches|empty collection" output_files/ap_core.sta.rpt | sort | uniq -c | head -40 || true
+          echo "=== FIT SUMMARY ===";        cat output_files/ap_core.fit.summary
           echo "=== SUMMARY ===";            cat output_files/ap_core.sta.summary
           echo "=== WORST SETUP ===";        cut -c1-260 worst_setup.txt
           echo "=== WORST HOLD ===";         cut -c1-260 worst_hold.txt
@@ -108,7 +109,7 @@ jobs:
   # add .github/release-notes/<version>.md, merge)
   release:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/analogizer-v2'
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/analogizer-v2' || github.ref == 'refs/heads/cache-fix'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -125,7 +126,7 @@ jobs:
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             tag="$GITHUB_REF_NAME"
-          elif [ "$GITHUB_REF_NAME" = analogizer-v2 ]; then
+          elif [ "$GITHUB_REF_NAME" = analogizer-v2 ] || [ "$GITHUB_REF_NAME" = cache-fix ]; then
             # pre-release from the branch: the tag name is in .github/prerelease-tag (no file: nothing to publish)
             if [ ! -f .github/prerelease-tag ]; then echo "No .github/prerelease-tag: nothing to publish"; exit 0; fi
             tag=$(tr -d ' \r\n' < .github/prerelease-tag)
