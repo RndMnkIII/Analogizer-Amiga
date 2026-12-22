@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Set the fitter seed
-        run: echo 'set_global_assignment -name SEED ${{ matrix.seed }}' >> src/fpga/ap_core.qsf
+        run: printf '\nset_global_assignment -name SEED %s\n' '${{ matrix.seed }}' >> src/fpga/ap_core.qsf
 
       - name: Compile with Quartus
         run: |
