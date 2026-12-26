@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main, analogizer, analogizer-v2]
+    branches: [main, analogizer, analogizer-v2, upstream-sync]
     tags: ['v*']
     paths-ignore: ['**.md']
   pull_request:
@@ -39,6 +39,34 @@ jobs:
         with:
           name: chip32
           path: dist/Cores/Mazamars312.Amiga_Analogizer/chip32.bin
+          if-no-files-found: error
+
+  # Build the MPU firmware (riscv32) from source so the shipped amiga_mpu_bios.bin
+  # always matches the source tree - including the merged dock mouse/keyboard fixes.
+  firmware:
+    runs-on: ubuntu-latest
+    env:
+      XPACK_VERSION: 15.2.0-1
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install xPack riscv-none-elf-gcc
+        run: |
+          curl -L -o /tmp/xpack-gcc.tar.gz \
+            "https://github.com/xpack-dev-tools/riscv-none-elf-gcc-xpack/releases/download/v${XPACK_VERSION}/xpack-riscv-none-elf-gcc-${XPACK_VERSION}-linux-x64.tar.gz"
+          mkdir -p "$HOME/opt"
+          tar -xzf /tmp/xpack-gcc.tar.gz -C "$HOME/opt"
+          echo "$HOME/opt/xpack-riscv-none-elf-gcc-${XPACK_VERSION}/bin" >> "$GITHUB_PATH"
+      - name: Build amiga_mpu_bios.bin
+        working-directory: src/MPUBIOS/app
+        run: |
+          rm -rf build.riscv.amiga_mpu_bios dep.riscv.amiga_mpu_bios obj.riscv.amiga_mpu_bios
+          make GCC_PREFIX=riscv-none-elf- \
+            EXTRA_CFLAGS="-c -I../ -I../api -march=rv32imac_zicsr_zifencei -mabi=ilp32"
+          test -s build.riscv.amiga_mpu_bios/amiga_mpu_bios.bin
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware
+          path: src/MPUBIOS/app/build.riscv.amiga_mpu_bios/amiga_mpu_bios.bin
           if-no-files-found: error
 
   # Compile BOTH video bitstreams from the one source tree. The only difference
@@ -109,7 +137,7 @@ jobs:
 
   # Gather both bitstreams + the Chip32 loader and build the SD-card ZIP
   pack:
-    needs: [build, chip32]
+    needs: [build, chip32, firmware]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -120,6 +148,8 @@ jobs:
         with: { name: rbf-yc, path: rbf }
       - uses: actions/download-artifact@v8
         with: { name: chip32, path: dist/Cores/Mazamars312.Amiga_Analogizer }
+      - uses: actions/download-artifact@v8
+        with: { name: firmware, path: dist/Assets/amiga/Mazamars312.Amiga_Analogizer }
 
       - name: Package for the SD card
         run: bash pack.sh rbf/ap_core_full.rbf rbf/ap_core_yc.rbf
