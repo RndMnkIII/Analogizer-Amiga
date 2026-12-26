@@ -19,7 +19,7 @@ case "$variant" in
   full) echo "=== Compiling ap_core (variant: full) ===" ;;
   yc)
     echo "=== Compiling ap_core (variant: yc) ==="
-    echo 'set_global_assignment -name VERILOG_MACRO "VIDEO_YC_ONLY=1"' >> ap_core.qsf
+    printf '\nset_global_assignment -name VERILOG_MACRO "VIDEO_YC_ONLY=1"\n' >> ap_core.qsf
     ;;
   *) echo "usage: $0 [full|yc]"; exit 2 ;;
 esac
