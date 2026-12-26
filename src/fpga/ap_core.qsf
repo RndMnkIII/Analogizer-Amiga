@@ -312,6 +312,21 @@ set_global_assignment -name ENABLE_OCT_DONE OFF
 set_global_assignment -name USE_CONFIGURATION_DEVICE ON
 set_global_assignment -name GENERATE_RBF_FILE ON
 
+# -------------------------------------------------------------------------
+# Video hardware variant (two bitstreams from one project, one source tree).
+#   AMIGA_VIDEO_VARIANT=full (or unset) -> RGBS / RGsB / YPbPr   (default core)
+#   AMIGA_VIDEO_VARIANT=yc              -> RGBS / RGsB / Y/C NTSC+PAL
+# The macro gates the video backend inside openFPGA_Pocket_Analogizer.v so the
+# Y/C encoder and the YPbPr matrix are never synthesised together (they do not
+# fit / meet timing on the 5CEBA4). Selected per CI job via the environment.
+# -------------------------------------------------------------------------
+if {[info exists ::env(AMIGA_VIDEO_VARIANT)] && [string equal $::env(AMIGA_VIDEO_VARIANT) "yc"]} {
+    set_global_assignment -name VERILOG_MACRO "VIDEO_YC_ONLY=1"
+    post_message "Analogizer video variant: YC (Y/C NTSC/PAL only)"
+} else {
+    post_message "Analogizer video variant: FULL (RGBS/RGsB/YPbPr)"
+}
+
 # Signal Tap Assignments
 # ======================
 set_global_assignment -name ENABLE_SIGNALTAP OFF
@@ -731,6 +746,7 @@ set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to bridge_1wire
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to bridge_spiclk
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to bridge_spimiso
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to bridge_spimosi
+set_global_assignment -name SYSTEMVERILOG_FILE analogizer/yc_out_legacy.sv
 set_global_assignment -name VERILOG_FILE analogizer/two_button_press_detector.v
 set_global_assignment -name QIP_FILE analogizer/analogizer.qip
 set_global_assignment -name VERILOG_FILE MPU/VexRiscv.v

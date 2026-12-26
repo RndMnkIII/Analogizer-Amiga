@@ -1,11 +1,17 @@
 name: Seed sweep
 
-# Compiles the core with several fitter seeds in parallel, prints the worst
-# timing paths of each one and keeps the build with the least negative setup
-# slack. Run it by hand (Actions > Seed sweep > Run workflow) or by changing
-# seeds.trigger in a push to analogizer-v2.
+# Compiles ONE video variant with several fitter seeds in parallel, prints the
+# worst timing paths of each and keeps the build with the least negative setup
+# slack. Choose the variant (full/yc) when running by hand; the seeds.trigger
+# push path sweeps the full variant.
 on:
   workflow_dispatch:
+    inputs:
+      variant:
+        description: 'Video variant to sweep'
+        type: choice
+        default: full
+        options: [full, yc]
   push:
     branches: [analogizer-v2]
     paths: ['seeds.trigger']
@@ -15,6 +21,7 @@ permissions:
 
 env:
   QUARTUS_IMAGE: raetro/quartus:21.1
+  VARIANT: ${{ github.event.inputs.variant || 'full' }}
 
 jobs:
   compile:
@@ -30,9 +37,10 @@ jobs:
       - name: Set the fitter seed
         run: echo 'set_global_assignment -name SEED ${{ matrix.seed }}' >> src/fpga/ap_core.qsf
 
-      - name: Compile with Quartus
+      - name: Compile with Quartus (${{ env.VARIANT }}, seed ${{ matrix.seed }})
         run: |
-          docker run --rm -v "$PWD:/build" -w /build/src/fpga "$QUARTUS_IMAGE" \
+          docker run --rm -e AMIGA_VIDEO_VARIANT=${{ env.VARIANT }} \
+            -v "$PWD:/build" -w /build/src/fpga "$QUARTUS_IMAGE" \
             quartus_sh --flow compile ap_core
 
       - name: Worst timing paths
@@ -50,22 +58,25 @@ jobs:
           docker run --rm -v "$PWD:/build" -w /build/src/fpga "$QUARTUS_IMAGE" \
             quartus_sta -t worst_paths.tcl
           cd src/fpga
-          echo "=== SUMMARY (seed ${{ matrix.seed }}) ==="; cat output_files/ap_core.sta.summary | head -40
+          echo "=== SUMMARY (${{ env.VARIANT }}, seed ${{ matrix.seed }}) ==="; cat output_files/ap_core.sta.summary | head -40
           echo "=== WORST SETUP ===";     cut -c1-260 worst_setup.txt
           echo "=== WORST HOLD ===";      cut -c1-260 worst_hold.txt
           echo "=== WORST SETUP, FULL ==="; cut -c1-200 worst_setup_full.txt | head -300
 
-      - name: Package
+      - name: Package (bit-reversed .rbf_r for this variant)
         run: |
-          bash pack.sh
           s=src/fpga/output_files/ap_core.sta.summary
           # worst setup slack over all clocks and corners
           worst=$(awk '/Setup/{f=1;next} f&&/^Slack/{print $3; f=0}' "$s" | sort -g | head -n 1)
           mkdir -p out
-          cp Mazamars312.Amiga_Analogizer.zip out/
+          python3 -I - src/fpga/output_files/ap_core.rbf "out/bitstream_${VARIANT}.rbf_r" <<'PY'
+          import sys
+          lut = bytes(int(f"{b:08b}"[::-1], 2) for b in range(256))
+          open(sys.argv[2], 'wb').write(open(sys.argv[1], 'rb').read().translate(lut))
+          PY
           cp "$s" src/fpga/worst_*.txt out/
           echo "${{ matrix.seed }} $worst" > out/slack.txt
-          echo "seed ${{ matrix.seed }}: worst setup slack $worst ns"
+          echo "[$VARIANT] seed ${{ matrix.seed }}: worst setup slack $worst ns"
 
       - uses: actions/upload-artifact@v7
         with:

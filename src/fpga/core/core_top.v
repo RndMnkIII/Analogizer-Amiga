@@ -1673,6 +1673,17 @@ wire  [3:0] analogizer_video_type;
 wire        pocket_blank_screen;
 wire        analogizer_osd_out;
 
+// Y/C encoder parameters (only consumed by the VIDEO_YC_ONLY bitstream; harmless otherwise).
+// PAL/NTSC chroma phase increments adjusted for the 113.500640 MHz video clock (clk_114).
+wire [39:0] CHROMA_PHASE_INC;
+wire        PALFLAG;
+localparam [39:0] NTSC_PHASE_INC = 40'd34676027815; // (NTSC_REF * 2^40) / CLK_VIDEO_NTSC
+localparam [39:0] PAL_PHASE_INC  = 40'd42949672960; // (PAL_REF  * 2^40) / CLK_VIDEO_PAL
+assign PALFLAG          = (analogizer_video_type == 4'h4) || ~ntsc_ena;
+assign CHROMA_PHASE_INC = PALFLAG ? PAL_PHASE_INC : NTSC_PHASE_INC;
+// Y/C colour-burst window at 113.5 MHz: {start, NTSC end, PAL end} in clk_114 cycles
+wire [26:0] COLORBURST_RANGE = {7'd120, 10'd397, 10'd368};
+
 wire ANALOGIZER_DE = ~(~hde || ~vde);   // active video, before the OSD
 
 // SNAC PS/2 keyboard and mouse (decoded inside the SNAC module)
@@ -1719,6 +1730,12 @@ openFPGA_Pocket_Analogizer #(
 	.analogizer_video_type_out(analogizer_video_type),
 	.pocket_blank_screen_out  (pocket_blank_screen),
 	.analogizer_osd_out       (analogizer_osd_out),
+	//Video Y/C encoder (used only by the VIDEO_YC_ONLY bitstream)
+	.CHROMA_PHASE_INC         (CHROMA_PHASE_INC),
+	.COLORBURST_RANGE         (COLORBURST_RANGE),
+	.CHROMA_ADD               (5'd0),
+	.CHROMA_MUL               (5'd0),
+	.PALFLAG                  (PALFLAG),
 	//Pixel clock enable
 	.ce_pix                   (ce_pix_scandoubler),
 	//SNAC pads

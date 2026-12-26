@@ -106,6 +106,13 @@ module openFPGA_Pocket_Analogizer #(parameter MASTER_CLK_FREQ=50_000_000, parame
 	output wire pocket_blank_screen_out,
 	output wire analogizer_osd_out,
 
+	//Video Y/C encoder params (driven always; only used by the VIDEO_YC_ONLY build)
+	input  wire [39:0] CHROMA_PHASE_INC,
+	input  wire [26:0] COLORBURST_RANGE,
+	input  wire [4:0]  CHROMA_ADD,
+	input  wire [4:0]  CHROMA_MUL,
+	input  wire        PALFLAG,
+
 	//Video pixel clock enable
 	input  wire ce_pix,
 	//SNAC interface
@@ -307,7 +314,9 @@ end
 	//Choose type of analog video type of signal
 	reg [5:0] Rout, Gout, Bout ;
 	reg HsyncOut, VsyncOut, BLANKnOut ;
+`ifndef VIDEO_YC_ONLY
 	wire [7:0] Yout, PrOut, PbOut ;
+`endif
 
 	always @(*) begin
 		case(analogizer_video_type)
@@ -327,6 +336,16 @@ end
 				VsyncOut = ANALOGIZER_CSYNC; //to DAC SYNC pin, SWITCH SOG ON
 				BLANKnOut = ANALOGIZER_DE;
 			end
+`ifdef VIDEO_YC_ONLY
+			4'h3, 4'h4: begin // Y/C NTSC (3) / Y/C PAL (4) — Analogizer R1/R2 adapters
+				Rout = yc_o[23:18];   // Chroma -> DAC R pin
+				Gout = yc_o[15:10];   // Luma   -> DAC G pin
+				Bout = yc_o[7:2];
+				HsyncOut = yc_cs;
+				VsyncOut = 1'b1;
+				BLANKnOut = 1'b1;
+			end
+`else
 			4'h2: begin //YPbPr
 				Rout = PrOut[7:2];
 				Gout = Yout[7:2];
@@ -335,6 +354,7 @@ end
 				VsyncOut = YPbPr_sync; //to DAC SYNC pin, SWITCH SOG ON
 				BLANKnOut = 1'b1; //ADV7123 needs this
 			end
+`endif
 			default: begin
 				Rout = 6'h0;
 				Gout = 6'h0;
@@ -346,6 +366,31 @@ end
 		endcase
 	end
 
+`ifdef VIDEO_YC_ONLY
+	//Y/C (S-Video / composite via the Analogizer Y/C adapter) luma+chroma encoder.
+	//PAL vs NTSC is chosen at runtime by PALFLAG/CHROMA_PHASE_INC (video_type 3 or 4).
+	wire [23:0] yc_o;
+	wire        yc_cs;
+	yc_out_legacy yc_out
+	(
+		.clk(i_clk),
+		.PAL_EN(PALFLAG),
+		.PHASE_INC(CHROMA_PHASE_INC),
+		.COLORBURST_RANGE(COLORBURST_RANGE),
+		.MULFLAG(CHROMA_MUL),
+		.CHRADD(CHROMA_ADD),
+		.CHRMUL(CHROMA_MUL),
+		.hsync(HS),
+		.vsync(VS),
+		.csync(ANALOGIZER_CSYNC),
+		.dout(yc_o),
+		.din({R_fix, G_fix, B_fix}), //24 bits input
+		.hsync_o(),
+		.vsync_o(),
+		.csync_o(yc_cs)
+	);
+`else
+	//YPbPr matrix (component video)
 	wire YPbPr_sync, YPbPr_blank;
 	vga_out ybpr_video
 	(
@@ -358,6 +403,7 @@ end
 		.csync_o(YPbPr_sync),
 		.de_o(YPbPr_blank)
 	);
+`endif
 
 	//Pines de datos: los gobierna el modulo SNAC
 	wire       bk0_dir = CART_BK0_DIR;

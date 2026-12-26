@@ -1,8 +1,9 @@
 name: Synth report
 
-# Quick synthesis only (about 4 minutes): prints the resource usage per module,
-# to see what takes the logic. Runs when synth.trigger is touched in a push to
-# analogizer-v2, or by hand.
+# Quick synthesis only (about 4 minutes each): prints the resource usage per
+# module, to see what takes the logic. Runs both video variants so the Y/C-only
+# build's footprint can be compared with the full build. Triggered by touching
+# synth.trigger in a push to analogizer-v2, or by hand.
 on:
   push:
     branches: [analogizer-v2]
@@ -19,20 +20,25 @@ jobs:
   synth:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [full, yc]
     steps:
       - uses: actions/checkout@v7
 
-      - name: Analysis and synthesis
+      - name: Analysis and synthesis (${{ matrix.variant }})
         run: |
-          docker run --rm -v "$PWD:/build" -w /build/src/fpga "$QUARTUS_IMAGE" \
+          docker run --rm -e AMIGA_VIDEO_VARIANT=${{ matrix.variant }} \
+            -v "$PWD:/build" -w /build/src/fpga "$QUARTUS_IMAGE" \
             quartus_map ap_core
 
-      - name: Resource usage per module
+      - name: Resource usage per module (${{ matrix.variant }})
         if: always()
         run: |
           rpt=src/fpga/output_files/ap_core.map.rpt
           test -f "$rpt"
           n=$(grep -n "^; Analysis & Synthesis Resource Utilization by Entity" "$rpt" | head -1 | cut -d: -f1)
-          echo "SYNTH-REPORT-BEGIN"
+          echo "SYNTH-REPORT-BEGIN (${{ matrix.variant }})"
           sed -n "$((n-1)),$((n+4000))p" "$rpt" | grep -E "^; {0,14}\|" | cut -c1-140
-          echo "SYNTH-REPORT-END"
+          echo "SYNTH-REPORT-END (${{ matrix.variant }})"

@@ -7,8 +7,14 @@ not replace it.
 
 This edition adds:
 
-* **Analog video** through the Analogizer adapter: RGBS, RGsB and YPbPr only
-  (Y/C and the SVGA scandoubler were removed to make the design fit and meet timing).
+* **Analog video** through the Analogizer adapter. Because the Y/C encoder and
+  the YPbPr matrix do not fit / meet timing together on the 5CEBA4, the core now
+  ships as **two bitstreams** built from the same source tree, and a Chip32
+  loader picks which one the Pocket boots from the `analogizer.bin` video setting:
+  * `bitstream.rbf_r` (core id 0, **full**): RGBS, RGsB, YPbPr — video 0/1/2
+  * `bitstream_yc.rbf_r` (core id 1, **yc**): RGBS, RGsB, Y/C NTSC+PAL — video 0/1/3/4
+  No menu step is involved: set the video output with the Analogizer Configurator
+  and relaunch the core. (The SVGA scandoubler, video 5-9, is still not built.)
 * **SNAC game pads**: DB15 (2 players), NES, SNES and PC Engine pads (no PSX, GunCon or N64: removed to make the design fit the FPGA).
 * **PS/2 keyboard and mouse** on the SNAC port (needs the PS/2 SNAC adapter),
   optionally with a NES / SNES (1 pad) or DB15 (2 pads) adapter chained on the
@@ -28,7 +34,7 @@ address `0xF7000000`), written with the Analogizer Toolbox / Configurator. One
 |---------|---------|
 | `[4:0]` | SNAC type (table below) |
 | `[9:6]` | Pad assignment: 0 SNAC P1 -> Pocket P1, 1 SNAC P1 -> Pocket P2, 2 P1->P1 and P2->P2, 3 swapped |
-| `[13:10]` | Video: 0 RGBS, 1 RGsB, 2 YPbPr (any other value gives no picture) |
+| `[13:10]` | Video: 0 RGBS, 1 RGsB, 2 YPbPr (full bitstream); 3 Y/C NTSC, 4 Y/C PAL (yc bitstream). The Chip32 loader boots the matching bitstream; 5-9 (SVGA) are not built |
 | `[14]`  | Blank the Pocket screen |
 | `[15]`  | OSD also on the analog output |
 
