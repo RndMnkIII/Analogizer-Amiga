@@ -1677,15 +1677,14 @@ wire        analogizer_osd_out;
 // PAL/NTSC chroma phase increments adjusted for the 113.500640 MHz video clock (clk_114).
 wire [39:0] CHROMA_PHASE_INC;
 wire        PALFLAG;
-wire        analogizer_force_pal60;   // analogizer.bin bit[18]: force PAL60 (PAL chroma on 60 Hz raster)
 localparam [39:0] NTSC_PHASE_INC = 40'd34676027815; // (NTSC_REF * 2^40) / CLK_VIDEO_NTSC
 localparam [39:0] PAL_PHASE_INC  = 40'd42949672960; // (PAL_REF  * 2^40) / CLK_VIDEO_PAL
-// Y/C colour standard FOLLOWS THE MACHINE: ntsc_ena is the core's live region
-// (chipset_config[1]), so the chroma always matches what the Amiga is actually
-// outputting. The only override is an explicit "force PAL60" flag in analogizer.bin
-// (PAL chroma on an NTSC/60 Hz raster); a stale file can no longer dictate the
-// standard via the video_type value.
-assign PALFLAG          = ~ntsc_ena || analogizer_force_pal60;
+// Y/C colour standard: the user picks PAL or NTSC for Y/C in the config tool
+// (analogizer_video_type 4 vs 3). PAL60 is NOT a separate setting - it simply
+// emerges when PAL chroma meets a 60 Hz (NTSC) raster. The || ~ntsc_ena term makes
+// a PAL machine always use PAL chroma, so the broken "NTSC chroma on a 50 Hz
+// raster" combination can never happen.
+assign PALFLAG          = (analogizer_video_type == 4'h4) || ~ntsc_ena;
 assign CHROMA_PHASE_INC = PALFLAG ? PAL_PHASE_INC : NTSC_PHASE_INC;
 // Y/C colour-burst window at 113.5 MHz: {start, NTSC end, PAL end} in clk_114 cycles
 wire [26:0] COLORBURST_RANGE = {7'd120, 10'd397, 10'd368};
@@ -1736,7 +1735,6 @@ openFPGA_Pocket_Analogizer #(
 	.analogizer_video_type_out(analogizer_video_type),
 	.pocket_blank_screen_out  (pocket_blank_screen),
 	.analogizer_osd_out       (analogizer_osd_out),
-	.analogizer_force_pal60_out(analogizer_force_pal60),
 	//Video Y/C encoder (used only by the VIDEO_YC_ONLY bitstream)
 	.CHROMA_PHASE_INC         (CHROMA_PHASE_INC),
 	.COLORBURST_RANGE         (COLORBURST_RANGE),

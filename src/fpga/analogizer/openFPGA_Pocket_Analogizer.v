@@ -105,7 +105,6 @@ module openFPGA_Pocket_Analogizer #(parameter MASTER_CLK_FREQ=50_000_000, parame
 	output wire [3:0] analogizer_video_type_out,
 	output wire pocket_blank_screen_out,
 	output wire analogizer_osd_out,
-	output wire analogizer_force_pal60_out, // analogizer.bin bit[18]: force PAL chroma on an NTSC (60 Hz) raster -> PAL60
 
 	//Video Y/C encoder params (driven always; only used by the VIDEO_YC_ONLY build)
 	input  wire [39:0] CHROMA_PHASE_INC,
@@ -209,7 +208,6 @@ module openFPGA_Pocket_Analogizer #(parameter MASTER_CLK_FREQ=50_000_000, parame
     analogizer_video_type <= analogizer_config_s[13:10];
 	pocket_blank_screen   <= analogizer_config_s[14];
     analogizer_osd_out2	  <= analogizer_config_s[15];
-	force_pal60           <= analogizer_config_s[18];
 	i_busyrr		      <= analogizer_config_s[31];
   end
 
@@ -221,10 +219,8 @@ reg [4:0] snac_game_cont_type;
 reg [3:0] snac_cont_assignment;
 reg       pocket_blank_screen;
 reg       analogizer_osd_out2;
-reg       force_pal60;
 
 assign analogizer_ena_out        = analogizer_ena;
-assign analogizer_force_pal60_out = force_pal60;
 assign analogizer_video_type_out = analogizer_video_type;
 assign snac_game_cont_type_out   = snac_game_cont_type;
 assign snac_cont_assignment_out  = snac_cont_assignment;

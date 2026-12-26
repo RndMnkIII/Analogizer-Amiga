@@ -16,13 +16,15 @@ This edition adds:
   No menu step is involved: set the video output with the Analogizer Configurator
   and relaunch the core. (The SVGA scandoubler, video 5-9, is still not built.)
 
-  In the `yc` bitstream the **Y/C colour standard follows the machine**: the core
-  encodes PAL or NTSC chroma to match the Amiga's current region (`ntsc_ena`, the
-  live `chipset_config` region), so one `yc` bitstream serves both and a game's
-  region is always matched. The `analogizer.bin` `video_type` 3 vs 4 therefore only
-  selects the `yc` bitstream (both do); it does NOT dictate the colour standard.
-  To deliberately emit PAL chroma on a 60 Hz/NTSC raster (**PAL60**), set the
-  explicit force-PAL60 flag, `analogizer.bin` bit `[18]`.
+  In the `yc` bitstream you pick **Y/C PAL or Y/C NTSC** in the config tool, as
+  usual. **PAL60 is not a separate setting**: it simply emerges when PAL chroma
+  meets a 60 Hz (NTSC) raster. A PAL machine always uses PAL chroma (so the broken
+  "NTSC chroma on a 50 Hz raster" combination never happens):
+
+  | Y/C chosen | Amiga at 60 Hz (NTSC) | Amiga at 50 Hz (PAL) |
+  |---|---|---|
+  | NTSC | NTSC | PAL (machine wins) |
+  | PAL  | PAL60 | PAL |
 * **SNAC game pads**: DB15 (2 players), NES, SNES and PC Engine pads (no PSX, GunCon or N64: removed to make the design fit the FPGA).
 * **PS/2 keyboard and mouse** on the SNAC port (needs the PS/2 SNAC adapter),
   optionally with a NES / SNES (1 pad) or DB15 (2 pads) adapter chained on the
@@ -42,8 +44,7 @@ address `0xF7000000`), written with the Analogizer Toolbox / Configurator. One
 |---------|---------|
 | `[4:0]` | SNAC type (table below) |
 | `[9:6]` | Pad assignment: 0 SNAC P1 -> Pocket P1, 1 SNAC P1 -> Pocket P2, 2 P1->P1 and P2->P2, 3 swapped |
-| `[13:10]` | Video: 0 RGBS, 1 RGsB, 2 YPbPr (full bitstream); 3/4 Y/C (yc bitstream). The Chip32 loader boots the matching bitstream; 5-9 (SVGA) are not built. In `yc`, NTSC vs PAL follows the machine, not this value |
-| `[18]` | Force PAL60 (yc bitstream): emit PAL chroma on a 60 Hz/NTSC raster. Default 0 = chroma follows the Amiga's region |
+| `[13:10]` | Video: 0 RGBS, 1 RGsB, 2 YPbPr (full bitstream); 3 Y/C NTSC, 4 Y/C PAL (yc bitstream). The Chip32 loader boots the matching bitstream; 5-9 (SVGA) are not built. In `yc`, 3/4 picks the chroma standard (PAL60 emerges from PAL chroma on a 60 Hz raster) |
 | `[14]`  | Blank the Pocket screen |
 | `[15]`  | OSD also on the analog output |
 
