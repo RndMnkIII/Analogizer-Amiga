@@ -5,9 +5,10 @@
 #   ./build.sh yc     -> RGBS / RGsB / Y/C NTSC+PAL -> output_files/ap_core_yc.rbf
 #
 # Both variants are the same project (ap_core) and the same source tree; the only
-# difference is the VIDEO_YC_ONLY Verilog macro, selected here through the
-# AMIGA_VIDEO_VARIANT environment variable that ap_core.qsf reads. This keeps a
-# single .qsf / single netlist definition (no duplicated Quartus revisions).
+# difference is the VIDEO_YC_ONLY Verilog macro. A .qsf only takes assignments
+# (no Tcl), so for the 'yc' variant we APPEND the macro assignment to ap_core.qsf
+# before compiling - exactly how seeds.yml appends SEED. Each CI job is a fresh
+# checkout, so this edit is ephemeral.
 #
 # Run from src/fpga, inside the Quartus Docker image, e.g.:
 #   docker run --rm -v "$PWD:/build" -w /build/src/fpga raetro/quartus:21.1 ./build.sh yc
@@ -15,14 +16,15 @@ set -euo pipefail
 
 variant="${1:-full}"
 case "$variant" in
-  full|yc) : ;;
+  full) echo "=== Compiling ap_core (variant: full) ===" ;;
+  yc)
+    echo "=== Compiling ap_core (variant: yc) ==="
+    echo 'set_global_assignment -name VERILOG_MACRO "VIDEO_YC_ONLY=1"' >> ap_core.qsf
+    ;;
   *) echo "usage: $0 [full|yc]"; exit 2 ;;
 esac
 
-export AMIGA_VIDEO_VARIANT="$variant"
-echo "=== Compiling ap_core (variant: $variant) ==="
-
-# Reuse the stock flow (honours GENERATE_RBF_FILE ON -> output_files/ap_core.rbf)
+# Stock flow: honours GENERATE_RBF_FILE ON -> output_files/ap_core.rbf
 quartus_sh --flow compile ap_core
 
 # Stage the variant-specific .rbf so both can coexist / be uploaded separately

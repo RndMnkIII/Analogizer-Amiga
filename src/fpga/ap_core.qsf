@@ -314,18 +314,16 @@ set_global_assignment -name GENERATE_RBF_FILE ON
 
 # -------------------------------------------------------------------------
 # Video hardware variant (two bitstreams from one project, one source tree).
-#   AMIGA_VIDEO_VARIANT=full (or unset) -> RGBS / RGsB / YPbPr   (default core)
-#   AMIGA_VIDEO_VARIANT=yc              -> RGBS / RGsB / Y/C NTSC+PAL
-# The macro gates the video backend inside openFPGA_Pocket_Analogizer.v so the
-# Y/C encoder and the YPbPr matrix are never synthesised together (they do not
-# fit / meet timing on the 5CEBA4). Selected per CI job via the environment.
+# The VIDEO_YC_ONLY macro gates the video backend inside
+# openFPGA_Pocket_Analogizer.v so the Y/C encoder and the YPbPr matrix are never
+# synthesised together (they do not fit / meet timing on the 5CEBA4):
+#   full (default) : macro NOT set -> RGBS / RGsB / YPbPr
+#   yc             : macro set     -> RGBS / RGsB / Y/C NTSC+PAL
+# A .qsf only accepts assignments (no Tcl control flow), so the switch lives in
+# build.sh, which APPENDS the assignment below for the 'yc' variant before
+# compiling (same idiom seeds.yml uses to append SEED):
+#   set_global_assignment -name VERILOG_MACRO "VIDEO_YC_ONLY=1"
 # -------------------------------------------------------------------------
-if {[info exists ::env(AMIGA_VIDEO_VARIANT)] && [string equal $::env(AMIGA_VIDEO_VARIANT) "yc"]} {
-    set_global_assignment -name VERILOG_MACRO "VIDEO_YC_ONLY=1"
-    post_message "Analogizer video variant: YC (Y/C NTSC/PAL only)"
-} else {
-    post_message "Analogizer video variant: FULL (RGBS/RGsB/YPbPr)"
-}
 
 # Signal Tap Assignments
 # ======================
