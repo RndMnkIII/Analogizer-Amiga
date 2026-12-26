@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main, analogizer, analogizer-v2]
+    branches: [main, analogizer, analogizer-v2, two-core-video]
     tags: ['v*']
     paths-ignore: ['**.md']
   pull_request:
@@ -28,22 +28,11 @@ jobs:
           sh sim/snac_ps2/run.sh | tee sim.log
           grep -q "ALL TESTS PASSED" sim.log
 
-  # Assemble the Chip32 loader that picks the bitstream from analogizer.bin
-  chip32:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Assemble chip32.bin
-        run: bash scripts/build_chip32.sh
-      - uses: actions/upload-artifact@v7
-        with:
-          name: chip32
-          path: dist/Cores/Mazamars312.Amiga_Analogizer/chip32.bin
-          if-no-files-found: error
-
   # Compile BOTH video bitstreams from the one source tree. The only difference
   # is the VIDEO_YC_ONLY macro, selected through AMIGA_VIDEO_VARIANT (read by
-  # ap_core.qsf). full = RGBS/RGsB/YPbPr ; yc = RGBS/RGsB/Y/C NTSC+PAL.
+  # ap_core.qsf). full = RGBS/RGsB/YPbPr ; yc = Y/C (S-Video) NTSC+PAL.
+  # Each bitstream ships as its own core (see pack.sh) so the user picks the
+  # video output by choosing the core - no Chip32 loader involved.
   build:
     needs: sim
     runs-on: ubuntu-latest
@@ -107,9 +96,9 @@ jobs:
             echo "::warning::[${{ matrix.variant }}] Timing not met (negative slack), see the job summary. Not fatal: the build is published as a pre-release."
           fi
 
-  # Gather both bitstreams + the Chip32 loader and build the SD-card ZIP
+  # Gather both bitstreams and build the SD-card ZIP (two cores: RGB and YC)
   pack:
-    needs: [build, chip32]
+    needs: [build]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -118,21 +107,19 @@ jobs:
         with: { name: rbf-full, path: rbf }
       - uses: actions/download-artifact@v8
         with: { name: rbf-yc, path: rbf }
-      - uses: actions/download-artifact@v8
-        with: { name: chip32, path: dist/Cores/Mazamars312.Amiga_Analogizer }
 
       - name: Package for the SD card
         run: bash pack.sh rbf/ap_core_full.rbf rbf/ap_core_yc.rbf
 
       - uses: actions/upload-artifact@v7
         with:
-          name: Amiga_Analogizer-sd
-          path: Mazamars312.Amiga_Analogizer.zip
+          name: Analogizer-Amiga-sd
+          path: Analogizer-Amiga.zip
           if-no-files-found: error
 
   # Publishes a release with the .zip: for a tag "v*", or for a push to main whose
-  # version in core.json has no release yet (so a release is: bump the version,
-  # add .github/release-notes/<version>.md, merge)
+  # version in core_src/core.rgb.json has no release yet (so a release is: bump the
+  # version, add .github/release-notes/<version>.md, merge)
   release:
     needs: pack
     if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/analogizer-v2'
@@ -144,7 +131,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: Amiga_Analogizer-sd
+          name: Analogizer-Amiga-sd
 
       - name: Publish the release
         env:
@@ -158,13 +145,13 @@ jobs:
             tag=$(tr -d ' \r\n' < .github/prerelease-tag)
             test -n "$tag"
           else
-            version=$(sed -n 's/.*"version": *"\([0-9][0-9.]*\)".*/\1/p' dist/Cores/Mazamars312.Amiga_Analogizer/core.json | head -n 1)
+            version=$(sed -n 's/.*"version": *"\([0-9][0-9.]*\)".*/\1/p' dist/core_src/core.rgb.json | head -n 1)
             test -n "$version"
             tag="v$version"
           fi
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             if [ "$GITHUB_REF_TYPE" = tag ]; then
-              gh release upload "$tag" Mazamars312.Amiga_Analogizer.zip --repo "$GITHUB_REPOSITORY" --clobber
+              gh release upload "$tag" Analogizer-Amiga.zip --repo "$GITHUB_REPOSITORY" --clobber
             else
               echo "Release $tag already exists: nothing to publish"
             fi
@@ -176,8 +163,8 @@ jobs:
           else
             args=(--generate-notes --notes "Unzip the .zip at the root of the Pocket SD card, merging the folders (do not replace them). See Analogizer.md.")
           fi
-          # a tag with a suffix (v0.4.0-pre1) is published as a pre-release
+          # a tag with a suffix (v0.6.0-pre1) is published as a pre-release
           case "$tag" in *-*) args+=(--prerelease) ;; esac
-          gh release create "$tag" Mazamars312.Amiga_Analogizer.zip \
+          gh release create "$tag" Analogizer-Amiga.zip \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Amiga Analogizer ${tag#v}" "${args[@]}"

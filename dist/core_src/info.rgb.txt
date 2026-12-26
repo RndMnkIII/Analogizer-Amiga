@@ -1,4 +1,4 @@
-Amiga Core for Analogue Pocket
+Amiga Core for Analogue Pocket - RGBS/RGsB/YPbPr analog video
 
 The Amiga core is a general implementation of the Amiga family of computers.
 LBA48 support

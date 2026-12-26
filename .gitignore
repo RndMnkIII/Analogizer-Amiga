@@ -17,3 +17,7 @@ src/MPUBIOS/app/obj.riscv.*/
 
 # Compiled host-side unit test binary (see src/MPUBIOS/drivers/KMIO/test/)
 src/MPUBIOS/drivers/KMIO/test/test_mouse_math
+build_output/
+release/
+/Analogizer-Amiga.zip
+/Mazamars312.Amiga_Analogizer.zip

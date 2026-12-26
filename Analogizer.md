@@ -2,19 +2,20 @@
 
 Analogizer support for the Amiga core, rebuilt from scratch on top of the
 latest upstream release (`Mazamars312/Analogue-Amiga` **0.2.4**, 2026-09-29).
-It installs next to the original core (`Mazamars312.Amiga_Analogizer`) and does
-not replace it.
+It installs next to the original core and does not replace it.
 
 This edition adds:
 
 * **Analog video** through the Analogizer adapter. Because the Y/C encoder and
-  the YPbPr matrix do not fit / meet timing together on the 5CEBA4, the core now
-  ships as **two bitstreams** built from the same source tree, and a Chip32
-  loader picks which one the Pocket boots from the `analogizer.bin` video setting:
-  * `bitstream.rbf_r` (core id 0, **full**): RGBS, RGsB, YPbPr — video 0/1/2
-  * `bitstream_yc.rbf_r` (core id 1, **yc**): RGBS, RGsB, Y/C NTSC+PAL — video 0/1/3/4
-  No menu step is involved: set the video output with the Analogizer Configurator
-  and relaunch the core. (The SVGA scandoubler, video 5-9, is still not built.)
+  the YPbPr matrix do not fit / meet timing together on the 5CEBA4, the core
+  ships as **two separate cores** built from the same source tree (one bitstream
+  each). You pick the video output by choosing the core — APF loads it with its
+  normal flow (so the IDE/HDD mount works), no Chip32 loader involved:
+  * `Mazamars312.Analogizer_RGB` → `bitstream.rbf_r`: RGBS, RGsB, YPbPr — video 0/1/2
+  * `Mazamars312.Analogizer_YC`  → `bitstr_yc.rbf_r`: Y/C (S-Video) NTSC+PAL — video 3/4
+  Set the matching video output in the Analogizer Configurator for the core you
+  launch (`analogizer.bin` is shared by both). (The SVGA scandoubler, video 5-9,
+  is still not built.)
 
   In the `yc` bitstream you pick **Y/C PAL or Y/C NTSC** in the config tool, as
   usual. **PAL60 is not a separate setting**: it simply emerges when PAL chroma
@@ -44,7 +45,7 @@ address `0xF7000000`), written with the Analogizer Toolbox / Configurator. One
 |---------|---------|
 | `[4:0]` | SNAC type (table below) |
 | `[9:6]` | Pad assignment: 0 SNAC P1 -> Pocket P1, 1 SNAC P1 -> Pocket P2, 2 P1->P1 and P2->P2, 3 swapped |
-| `[13:10]` | Video: 0 RGBS, 1 RGsB, 2 YPbPr (full bitstream); 3 Y/C NTSC, 4 Y/C PAL (yc bitstream). The Chip32 loader boots the matching bitstream; 5-9 (SVGA) are not built. In `yc`, 3/4 picks the chroma standard (PAL60 emerges from PAL chroma on a 60 Hz raster) |
+| `[13:10]` | Video: 0 RGBS, 1 RGsB, 2 YPbPr (RGB core); 3 Y/C NTSC, 4 Y/C PAL (YC core). Launch the core that matches the video output; 5-9 (SVGA) are not built. In the YC core, 3/4 picks the chroma standard (PAL60 emerges from PAL chroma on a 60 Hz raster) |
 | `[14]`  | Blank the Pocket screen |
 | `[15]`  | OSD also on the analog output |
 
@@ -98,9 +99,10 @@ port 2.
 ## Build
 
 CI (`.github/workflows/build.yml`) first runs the testbench of the PS/2 bridge
-(`sim/snac_ps2/run.sh`, Icarus Verilog), then compiles with Quartus and packs
-`Mazamars312.Amiga_Analogizer.zip` for the SD card with `pack.sh`. SignalTap is
-disabled in `ap_core.qsf`.
+(`sim/snac_ps2/run.sh`, Icarus Verilog), then compiles BOTH video bitstreams
+with Quartus (matrix `full`/`yc`) and packs `Analogizer-Amiga.zip` — the two
+cores (`Analogizer_RGB`, `Analogizer_YC`) generated from `dist/core_src/` — for
+the SD card with `pack.sh`. SignalTap is disabled in `ap_core.qsf`.
 
 ## Status / not verified
 
