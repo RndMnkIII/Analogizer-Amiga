@@ -4,8 +4,8 @@
 # Two video bitstreams are compiled from the SAME source tree (see src/fpga/build.sh
 # and the AMIGA_VIDEO_VARIANT switch in ap_core.qsf). Each ships as its OWN openFPGA
 # core, so the user picks the video output by choosing the core (no Chip32):
-#   - full : RGBS / RGsB / YPbPr       -> Cores/Mazamars312.Analogizer_RGB/bitstream.rbf_r
-#   - yc   : Y/C (S-Video) NTSC+PAL    -> Cores/Mazamars312.Analogizer_YC/bitstr_yc.rbf_r
+#   - full : RGBS / RGsB / YPbPr       -> Cores/RndMnkIII.Amiga_Analogizer/bitstream.rbf_r
+#   - yc   : Y/C (S-Video) NTSC+PAL    -> Cores/RndMnkIII.Amiga_Analogizer_YC/bitstr_yc.rbf_r
 #
 # Both cores are generated from dist/core_src/ (the single source of truth for the
 # shared JSONs). All heavy assets (Kickstart ROM, HDF, ADF) and the MPU bios live in
@@ -15,7 +15,7 @@
 #   defaults: src/fpga/output_files/ap_core_full.rbf and ap_core_yc.rbf
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-AUTHOR="Mazamars312"
+AUTHOR="RndMnkIII"
 SRC="$ROOT/dist/core_src"
 RBF_FULL="${1:-$ROOT/src/fpga/output_files/ap_core_full.rbf}"
 RBF_YC="${2:-$ROOT/src/fpga/output_files/ap_core_yc.rbf}"
@@ -55,8 +55,8 @@ make_core() {
   echo "  $short -> Cores/$AUTHOR.$short/$rbfr"
 }
 
-make_core rgb Analogizer_RGB "$RBF_FULL" bitstream.rbf_r
-make_core yc  Analogizer_YC  "$RBF_YC"   bitstr_yc.rbf_r
+make_core rgb Amiga_Analogizer    "$RBF_FULL" bitstream.rbf_r
+make_core yc  Amiga_Analogizer_YC "$RBF_YC"   bitstr_yc.rbf_r
 
 ZIP="$ROOT/Analogizer-Amiga.zip"
 rm -f "$ZIP"

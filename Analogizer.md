@@ -11,8 +11,8 @@ This edition adds:
   ships as **two separate cores** built from the same source tree (one bitstream
   each). You pick the video output by choosing the core — APF loads it with its
   normal flow (so the IDE/HDD mount works), no Chip32 loader involved:
-  * `Mazamars312.Analogizer_RGB` → `bitstream.rbf_r`: RGBS, RGsB, YPbPr — video 0/1/2
-  * `Mazamars312.Analogizer_YC`  → `bitstr_yc.rbf_r`: Y/C (S-Video) NTSC+PAL — video 3/4
+  * `RndMnkIII.Amiga_Analogizer` → `bitstream.rbf_r`: RGBS, RGsB, YPbPr — video 0/1/2
+  * `RndMnkIII.Amiga_Analogizer_YC`  → `bitstr_yc.rbf_r`: Y/C (S-Video) NTSC+PAL — video 3/4
   Set the matching video output in the Analogizer Configurator for the core you
   launch (`analogizer.bin` is shared by both). (The SVGA scandoubler, video 5-9,
   is still not built.)
@@ -101,7 +101,7 @@ port 2.
 CI (`.github/workflows/build.yml`) first runs the testbench of the PS/2 bridge
 (`sim/snac_ps2/run.sh`, Icarus Verilog), then compiles BOTH video bitstreams
 with Quartus (matrix `full`/`yc`) and packs `Analogizer-Amiga.zip` — the two
-cores (`Analogizer_RGB`, `Analogizer_YC`) generated from `dist/core_src/` — for
+cores (`Amiga_Analogizer`, `Amiga_Analogizer_YC`) generated from `dist/core_src/` — for
 the SD card with `pack.sh`. SignalTap is disabled in `ap_core.qsf`.
 
 ## Status / not verified

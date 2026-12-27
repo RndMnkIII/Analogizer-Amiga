@@ -3,12 +3,12 @@
     "magic": "APF_VER_1",
     "metadata": {
       "platform_ids": [ "amiga", "analogizer" ],
-      "shortname": "Analogizer_RGB",
+      "shortname": "Amiga_Analogizer",
       "description": "[Analogizer] Amiga Core (RGBS/RGsB/YPbPr)",
-      "author": "Mazamars312",
+      "author": "RndMnkIII",
       "url": "https://github.com/RndMnkIII/Analogizer-Amiga",
-      "version": "0.6.0",
-      "date_release": "2026-12-26"
+      "version": "0.6.1",
+      "date_release": "2026-12-27"
     },
     "framework": {
       "target_product": "Analogue Pocket",
