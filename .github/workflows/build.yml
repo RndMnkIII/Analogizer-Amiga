@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main, analogizer, analogizer-v2, two-core-video]
+    branches: [main, analogizer, analogizer-v2, two-core-video, integrate-upstream]
     tags: ['v*']
     paths-ignore: ['**.md']
   pull_request:
@@ -27,6 +27,34 @@ jobs:
         run: |
           sh sim/snac_ps2/run.sh | tee sim.log
           grep -q "ALL TESTS PASSED" sim.log
+
+  # Build the MPU firmware (riscv32) from source so the shipped amiga_mpu_bios.bin
+  # always matches the source tree - including the merged dock mouse/keyboard fixes.
+  firmware:
+    runs-on: ubuntu-latest
+    env:
+      XPACK_VERSION: 15.2.0-1
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install xPack riscv-none-elf-gcc
+        run: |
+          curl -L -o /tmp/xpack-gcc.tar.gz \
+            "https://github.com/xpack-dev-tools/riscv-none-elf-gcc-xpack/releases/download/v${XPACK_VERSION}/xpack-riscv-none-elf-gcc-${XPACK_VERSION}-linux-x64.tar.gz"
+          mkdir -p "$HOME/opt"
+          tar -xzf /tmp/xpack-gcc.tar.gz -C "$HOME/opt"
+          echo "$HOME/opt/xpack-riscv-none-elf-gcc-${XPACK_VERSION}/bin" >> "$GITHUB_PATH"
+      - name: Build amiga_mpu_bios.bin
+        working-directory: src/MPUBIOS/app
+        run: |
+          rm -rf build.riscv.amiga_mpu_bios dep.riscv.amiga_mpu_bios obj.riscv.amiga_mpu_bios
+          make GCC_PREFIX=riscv-none-elf- \
+            EXTRA_CFLAGS="-c -I../ -I../api -march=rv32imac_zicsr_zifencei -mabi=ilp32"
+          test -s build.riscv.amiga_mpu_bios/amiga_mpu_bios.bin
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware
+          path: src/MPUBIOS/app/build.riscv.amiga_mpu_bios/amiga_mpu_bios.bin
+          if-no-files-found: error
 
   # Compile BOTH video bitstreams from the one source tree. The only difference
   # is the VIDEO_YC_ONLY macro, selected through AMIGA_VIDEO_VARIANT (read by
@@ -96,9 +124,9 @@ jobs:
             echo "::warning::[${{ matrix.variant }}] Timing not met (negative slack), see the job summary. Not fatal: the build is published as a pre-release."
           fi
 
-  # Gather both bitstreams and build the SD-card ZIP (two cores: RGB and YC)
+  # Gather both bitstreams + the freshly-built MPU bios and build the SD-card ZIP (two cores)
   pack:
-    needs: [build]
+    needs: [build, firmware]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -107,6 +135,14 @@ jobs:
         with: { name: rbf-full, path: rbf }
       - uses: actions/download-artifact@v8
         with: { name: rbf-yc, path: rbf }
+      - uses: actions/download-artifact@v8
+        with: { name: firmware, path: fw }
+
+      # ship the MPU bios built from the merged source (platform-common asset, shared by both cores)
+      - name: Inject freshly-built MPU bios
+        run: |
+          test -s fw/amiga_mpu_bios.bin
+          cp fw/amiga_mpu_bios.bin dist/Assets/amiga/common/amiga_mpu_bios.bin
 
       - name: Package for the SD card
         run: bash pack.sh rbf/ap_core_full.rbf rbf/ap_core_yc.rbf
