@@ -7,8 +7,8 @@
       "description": "[Analogizer] Amiga Core (Y/C NTSC+PAL)",
       "author": "RndMnkIII",
       "url": "https://github.com/RndMnkIII/Analogizer-Amiga",
-      "version": "0.6.1",
-      "date_release": "2026-12-27"
+      "version": "0.6.2",
+      "date_release": "2026-12-28"
     },
     "framework": {
       "target_product": "Analogue Pocket",
