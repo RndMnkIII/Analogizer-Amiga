@@ -21,3 +21,4 @@ build_output/
 release/
 /Analogizer-Amiga.zip
 /Mazamars312.Amiga_Analogizer.zip
+*.jditmp
