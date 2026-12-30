@@ -100,6 +100,7 @@ module openFPGA_Pocket_Analogizer_SNAC #(parameter MASTER_CLK_FREQ=50_000_000)
     output wire o_stb,
 
     //PS/2 Keyboard interface decoded
+    input  wire       i_kbd_caps,     // Caps Lock state (any clock): keyboard LED
     output wire  o_ps2_code_new,
     output wire [7:0] o_ps2_code,
 
@@ -126,6 +127,9 @@ module openFPGA_Pocket_Analogizer_SNAC #(parameter MASTER_CLK_FREQ=50_000_000)
     wire mouse_clk_oe;
     wire mouse_dat_oe;
     wire mouse_busy;    // host is transmitting to the mouse
+    wire kbd_clk_oe, kbd_dat_oe;
+    wire kbd_drive;     // host is transmitting to the keyboard (LEDs)
+    wire kbd_busy;      // keyboard LED command in progress (incl. waiting for FA)
 
     //calculate step sizes for fract clock enables
     localparam pce_normal_polling_freq    =  40_000; //  40_000 / 5 =   8K samples/sec PCE
@@ -248,14 +252,17 @@ module openFPGA_Pocket_Analogizer_SNAC #(parameter MASTER_CLK_FREQ=50_000_000)
         case (conf_AB)
             CONF_A: begin
                 //bank0: input by default, with PS/2 mouse commute it for MDAT (bank0[5])
-                CART_BK0_DIR                   <= ps2_group ? mouse_dat_oe : 1'b0;
+                CART_BK0_DIR                   <= ps2_group ? (mouse_dat_oe | kbd_dat_oe) : 1'b0;
                 CART_BK0_OUT                   <= 4'b0000;   // simulated open-drain
                 {SNAC_IN4,SNAC_IN7,SNAC_IO3_A} <= {CART_BK0_IN[7],CART_BK0_IN[5],CART_BK0_IN[4]};
                 CART_BK1_OUT_P76               <= {SNAC_OUT2,SNAC_OUT1};
-                CART_PIN30_DIR                 <= ps2_group ? 1'b0 : 1'b1;   // KCLK for PS/2 keyboard
-                CART_PIN30_OUT                 <= SNAC_IO5_A;
+                // KCLK: pulled low to send the LED command, or to inhibit the keyboard
+                // while the mouse host drives bank0
+                CART_PIN30_DIR                 <= ps2_group ? (kbd_clk_oe | mouse_busy) : 1'b1;
+                CART_PIN30_OUT                 <= ps2_group ? 1'b0 : SNAC_IO5_A;
                 //pin31(MCLK): PS/2 mouse commute it to output while is inhibited.
-                CART_PIN31_DIR                 <= ps2_group ? mouse_clk_oe : 1'b0;
+                // MCLK: also held low (mouse inhibited) while the keyboard LED frame drives bank0
+                CART_PIN31_DIR                 <= ps2_group ? (mouse_clk_oe | kbd_drive) : 1'b0;
                 CART_PIN31_OUT                 <= 1'b0;      // simulated open-drain
                 SNAC_IO6_A                     <= CART_PIN31_IN;
             end
@@ -312,7 +319,7 @@ module openFPGA_Pocket_Analogizer_SNAC #(parameter MASTER_CLK_FREQ=50_000_000)
     serlatch_game_controller #(.MASTER_CLK_FREQ(MASTER_CLK_FREQ)) slgc
     (
         .i_clk(i_clk),
-        .i_rst(reset_on_change | mouse_busy),
+        .i_rst(reset_on_change | mouse_busy | kbd_drive),
         .game_controller_type(serlat_type),
         .i_stb(stb_clk),
         .p1_btn_state(sl_p1),
@@ -469,7 +476,31 @@ pcengine_game_controller_multitap #(.MASTER_CLK_FREQ(MASTER_CLK_FREQ)) pcegmutit
     // reads its "xx" again as a new make and the key sticks with auto-repeat).
     reg kbd_code_new_d = 1'b1;
     always @(posedge i_clk) kbd_code_new_d <= kbd_code_new_i;
-    assign o_ps2_code_new = kbd_code_new_i & ~kbd_code_new_d & ~mouse_busy;
+    wire kbd_rx_new = kbd_code_new_i & ~kbd_code_new_d;
+    // bytes are not passed on while either host drives bank0, nor while the
+    // LED command waits for the FA replies (our own frames and the replies)
+    assign o_ps2_code_new = kbd_rx_new & ~mouse_busy & ~kbd_busy;
+
+    //=========================================================================
+    // PS/2 keyboard LEDs: Caps Lock follows the Amiga Caps Lock state; Num Lock
+    // stays on (the Amiga keypad always types numbers); Scroll Lock off.
+    //=========================================================================
+    reg [1:0] caps_s = 2'b00;
+    always @(posedge i_clk) caps_s <= {caps_s[0], i_kbd_caps};
+
+    ps2_kbd_leds #(.CLK_HZ(MASTER_CLK_FREQ)) ps2_kbd_leds_snac (
+        .clk        (i_clk),
+        .rst        (i_rst | ~ps2_group),
+        .i_leds     ({caps_s[1], 1'b1, 1'b0}),
+        .i_rx_new   (kbd_rx_new & ~mouse_busy),
+        .i_rx_code  (o_ps2_code),
+        .i_hold     (mouse_busy),
+        .ps2_clk_i  (CART_PIN30_IN),
+        .ps2_clk_oe (kbd_clk_oe),
+        .ps2_dat_oe (kbd_dat_oe),
+        .o_drive    (kbd_drive),
+        .o_busy     (kbd_busy)
+    );
 
     //=========================================================================
     // PS/2 Mouse SNAC
@@ -481,6 +512,7 @@ pcengine_game_controller_multitap #(.MASTER_CLK_FREQ(MASTER_CLK_FREQ)) pcegmutit
     ps2_mouse #(.CLK_HZ(MASTER_CLK_FREQ)) ps2_mouse_snac (
         .clk         (i_clk),
         .rst         (i_rst | ~ps2_group),
+        .inhibit     (kbd_drive),
         .ps2_clk_i   (CART_PIN31_IN),
         .ps2_dat_i   (CART_BK0_IN[5]),
         .ps2_clk_oe  (mouse_clk_oe),     // -> CART_PIN31_DIR

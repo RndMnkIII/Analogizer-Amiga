@@ -296,6 +296,17 @@ set_global_assignment -name ADV_NETLIST_OPT_SYNTH_WYSIWYG_REMAP ON
 set_global_assignment -name SYNTH_PROTECT_SDC_CONSTRAINT ON
 set_global_assignment -name PRE_MAPPING_RESYNTHESIS ON
 set_global_assignment -name OPTIMIZATION_TECHNIQUE SPEED
+# Timing closure (branch analogizer-without-osd-and-cpu-fix): physical synthesis
+# for the clk_114 -> clk_sys paths into the TG68K (SDRAM data / ack)
+set_global_assignment -name PHYSICAL_SYNTHESIS_COMBO_LOGIC ON
+set_global_assignment -name PHYSICAL_SYNTHESIS_REGISTER_DUPLICATION ON
+set_global_assignment -name PHYSICAL_SYNTHESIS_REGISTER_RETIMING ON
+set_global_assignment -name ROUTER_TIMING_OPTIMIZATION_LEVEL MAXIMUM
+# keep the cache output registers (read data and ack to the 28 MHz CPU) at the
+# clk_114 -> clk_sys boundary: retiming them backwards puts cache logic into the
+# 8.8 ns crossing window
+set_instance_assignment -name PRESERVE_REGISTER ON -to "core_top:ic|sdram_ctrl:ram1|cpu_cache_new:cpu_cache|cpu_dat_r*"
+set_instance_assignment -name PRESERVE_REGISTER ON -to "core_top:ic|sdram_ctrl:ram1|cpu_cache_new:cpu_cache|cpu_ack"
 set_global_assignment -name MUX_RESTRUCTURE OFF
 
 # Fitter Assignments
@@ -747,11 +758,11 @@ set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to bridge_spimosi
 set_global_assignment -name SYSTEMVERILOG_FILE analogizer/yc_out_legacy.sv
 set_global_assignment -name VERILOG_FILE analogizer/two_button_press_detector.v
 set_global_assignment -name QIP_FILE analogizer/analogizer.qip
+set_global_assignment -name VERILOG_FILE MPU/osd.v
 set_global_assignment -name VERILOG_FILE MPU/VexRiscv.v
 set_global_assignment -name QIP_FILE MPU/uart_fifo.qip
 set_global_assignment -name VERILOG_FILE MPU/substitute_mcu_apf.v
 set_global_assignment -name VHDL_FILE MPU/simple_uart.vhd
-set_global_assignment -name VERILOG_FILE MPU/osd.v
 set_global_assignment -name QIP_FILE MPU/imem_bram.qip
 set_global_assignment -name VERILOG_FILE MPU/controller_rom.v
 set_global_assignment -name VERILOG_FILE MPU/arb_apf_mpu_controller.v

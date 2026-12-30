@@ -8,6 +8,12 @@
 //
 // ----------------------------------------------------
 //
+// - Two-step read hit (Analogizer port, branch cache-fix, 2026): READ compares
+//   the tags and registers which way hit; READ2 takes the data from that way
+//   and acknowledges. Splits tag RAM -> compare -> 4-way mux -> cpu_dat_r, which
+//   did not meet 113.5 MHz on the Pocket's Cyclone V (speed grade 8). One more
+//   clk_114 cycle on a read hit; misses, fills, writes and snoops are unchanged.
+//
 // - ChipRAM/ROM fixes
 // - Support up to 256MB address space
 //               (C) 2019 Alexey Melnikov
@@ -71,6 +77,7 @@ reg  [39:0] cpu_sm_tag_dat_w;
 reg         cpu_sm_id;
 reg         cpu_sm_ilru;
 reg         cpu_sm_dlru;
+reg   [1:0] cpu_sm_hit;     // way that hit in READ: 0 i0, 1 i1, 2 d0, 3 d1
 reg   [9:0] sdr_sm_adr;
 reg         sdr_sm_itag_we;
 reg         sdr_sm_dtag_we;
@@ -190,7 +197,8 @@ localparam [3:0]
 	CPU_SM_FILL2 = 4'd7,
 	CPU_SM_FILL3 = 4'd8,
 	CPU_SM_FILL4 = 4'd9,
-	CPU_SM_FILLW = 4'd10;
+	CPU_SM_FILLW = 4'd10,
+	CPU_SM_READ2 = 4'd11;
 
 // sdram-side state machine
 localparam [3:0]
@@ -303,40 +311,49 @@ always @ (posedge clk) begin
         else wb_en <= 1'b1;
       end
       CPU_SM_READ : begin
-        // on hit update LRU flag in tag memory
+        // on hit update LRU flag in tag memory; the data is taken in READ2
+        // from the way registered here (same priority as before)
         if (cc_en && itag0_match && itag0_valid) begin
           // data is already in instruction cache way 0
-          cpu_dat_r <= idram0_cpu_dat_r;
-          cpu_ack <= 1'b1;
+          cpu_sm_hit <= 2'd0;
           cpu_sm_itag_we <= 1'b1;
           cpu_sm_tag_dat_w <= {1'b0, itram_cpu_dat_r[38:0]};
-          cpu_sm_state <= CPU_SM_WAIT;
+          cpu_sm_state <= CPU_SM_READ2;
         end else if (cc_en && itag1_match && itag1_valid) begin
           // data is already in instruction cache way 1
-          cpu_dat_r <= idram1_cpu_dat_r;
-          cpu_ack <= 1'b1;
+          cpu_sm_hit <= 2'd1;
           cpu_sm_itag_we <= 1'b1;
           cpu_sm_tag_dat_w <= {1'b1, itram_cpu_dat_r[38:0]};
-          cpu_sm_state <= CPU_SM_WAIT;
+          cpu_sm_state <= CPU_SM_READ2;
         end else if (cc_en && dtag0_match && dtag0_valid) begin
           // data is already in data cache way 0
-          cpu_dat_r <= ddram0_cpu_dat_r;
-          cpu_ack <= 1'b1;
+          cpu_sm_hit <= 2'd2;
           cpu_sm_dtag_we <= 1'b1;
           cpu_sm_tag_dat_w <= {1'b0, dtram_cpu_dat_r[38:0]};
-          cpu_sm_state <= CPU_SM_WAIT;
+          cpu_sm_state <= CPU_SM_READ2;
         end else if (cc_en && dtag1_match && dtag1_valid) begin
           // data is already in data cache way 1
-          cpu_dat_r <= ddram1_cpu_dat_r;
-          cpu_ack <= 1'b1;
+          cpu_sm_hit <= 2'd3;
           cpu_sm_dtag_we <= 1'b1;
           cpu_sm_tag_dat_w <= {1'b1, dtram_cpu_dat_r[38:0]};
-          cpu_sm_state <= CPU_SM_WAIT;
+          cpu_sm_state <= CPU_SM_READ2;
         end else begin
           // on miss fetch data from SDRAM
           sdr_read_req <= 1'b1;
           cpu_sm_state <= CPU_SM_FILL1;
         end
+      end
+      CPU_SM_READ2 : begin
+        // read hit, second step: the data rams still hold the same CPU address
+        // (the CPU waits for the ack); a snoop in between has already updated them
+        case (cpu_sm_hit)
+          2'd0:    cpu_dat_r <= idram0_cpu_dat_r;
+          2'd1:    cpu_dat_r <= idram1_cpu_dat_r;
+          2'd2:    cpu_dat_r <= ddram0_cpu_dat_r;
+          default: cpu_dat_r <= ddram1_cpu_dat_r;
+        endcase
+        cpu_ack <= 1'b1;
+        cpu_sm_state <= CPU_SM_WAIT;
       end
       CPU_SM_WAIT : begin
         if (!cpu_cs) cpu_sm_state <= CPU_SM_IDLE;

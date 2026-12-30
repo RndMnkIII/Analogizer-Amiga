@@ -29,6 +29,9 @@ module ps2_mouse #(
 )(
     input  wire              clk,
     input  wire              rst,
+    input  wire              inhibit,      // MCLK held low by another host on bank0
+                                           // (keyboard LEDs): the mouse aborts and
+                                           // resends the whole packet afterwards
 
     input  wire              ps2_clk_i,    // nivel leido en el pin
     input  wire              ps2_dat_i,
@@ -133,7 +136,7 @@ module ps2_mouse #(
 
     always @(posedge clk) begin
         rx_valid <= 1'b0;
-        if (rst || tx_state != TX_IDLE) begin
+        if (rst || tx_state != TX_IDLE || inhibit) begin
             rx_n <= 4'd0;
         end else if (clk_fall) begin
             rx_wd <= 16'd0;
@@ -208,7 +211,7 @@ module ps2_mouse #(
                 ST_STEP: begin
                     case (op)
                         // la guarda deja al raton terminar su bit de stop
-                        OP_SEND: if (t >= GUARD_TICKS[26:0]) begin
+                        OP_SEND: if (t >= GUARD_TICKS[26:0] && !inhibit) begin
                             tx_byte <= arg; tx_start <= 1'b1; state <= ST_TX; t <= 27'd0;
                         end
                         OP_END:  begin state <= ST_STREAM; init_done <= 1'b1; bidx <= 2'd0; t <= 27'd0; end
@@ -239,7 +242,9 @@ module ps2_mouse #(
                 end
 
                 ST_STREAM: begin
-                    if (rx_valid) begin
+                    if (inhibit) begin
+                        bidx <= 2'd0;                   // packet will be resent whole
+                    end else if (rx_valid) begin
                         t <= 27'd0;
                         if (last) begin
                             btn <= b0[2:0];

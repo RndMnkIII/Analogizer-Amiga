@@ -1127,15 +1127,54 @@ cpu_wrapper cpu_wrapper
 	wire 				video_hs_i_reg;
 	wire 				video_vs_i_reg;
 	wire 				video_de_reg;
-	wire 				hs_buf = hs;
-	wire 				vs_buf = vs;
-	wire 				hblank_i_buf = hblank_i;
-	wire 				vblank_i_buf = vblank_i;
+	//--------------------------------------------------------------------
+	// OSD (menu / virtual keyboard) on clk_114 only, overlaid once on the
+	// Amiga picture and shown on both the Pocket (encoder below) and the
+	// Analogizer. osd.v delays the colour and every sync by the same 4 clocks.
+	//--------------------------------------------------------------------
+	wire [23:0] osd_rgb;
+	wire        osd_hs, osd_vs, osd_hb, osd_vb, osd_de;
+
+	osd osd
+	(
+		.clk_sys     (clk_114),
+		.io_osd      (io_osd),
+		.io_strobe   (io_strobe),
+		.io_din      (io_din),
+		.clk_video   (clk_114),
+		.din         ({r,g,b}),
+		.hb_in       (~hde),
+		.vb_in       (~vde),
+		.hs_in       (~hs),
+		.vs_in       (~vs),
+		.de_in       (ANALOGIZER_DE),
+		.ce_pix_wire (ce_pix_scandoubler),
+		.dout        (osd_rgb),
+		.hb_out      (osd_hb),
+		.vb_out      (osd_vb),
+		.de_out      (osd_de),
+		.vs_out      (osd_vs),
+		.hs_out      (osd_hs),
+		.osd_status  ()
+	);
+
+	// the Pocket encoder takes the raw syncs/blanks: delay them by the same 4 clocks
+	reg [3:0] hs_d = 4'hF, vs_d = 4'hF, hbl_d = 4'h0, vbl_d = 4'h0;
+	always @(posedge clk_114) begin
+		hs_d  <= {hs_d[2:0],  hs};
+		vs_d  <= {vs_d[2:0],  vs};
+		hbl_d <= {hbl_d[2:0], hblank_i};
+		vbl_d <= {vbl_d[2:0], vblank_i};
+	end
+	wire 				hs_buf = hs_d[3];
+	wire 				vs_buf = vs_d[3];
+	wire 				hblank_i_buf = hbl_d[3];
+	wire 				vblank_i_buf = vbl_d[3];
 
 	//Analogizer can intercept color data to blank the Pocket screen while Analogizer ouput is active
-	wire [7:0]		r_buf = pocket_blank_screen ? 8'h0 : r; 
-	wire [7:0]		g_buf = pocket_blank_screen ? 8'h0 : g;
-	wire [7:0]		b_buf = pocket_blank_screen ? 8'h0 : b;	
+	wire [7:0]		r_buf = pocket_blank_screen ? 8'h0 : osd_rgb[23:16];
+	wire [7:0]		g_buf = pocket_blank_screen ? 8'h0 : osd_rgb[15:8];
+	wire [7:0]		b_buf = pocket_blank_screen ? 8'h0 : osd_rgb[7:0];
 	// wire [7:0]		r_buf = r; 
 	// wire [7:0]		g_buf = g;
 	// wire [7:0]		b_buf = b;	
@@ -1172,99 +1211,19 @@ Analogue_video_encoder Analogue_video_encoder(
 	.video_skip						( video_skip				)
 );
 
-//start of OSD switcher
-//detects a long press of 2 seconds of SELECT+START buttons in game controllers P1 or P2.
-// wire detection_done;
-// two_button_press_detector alternate_osd_output(
-//     .clk            (clk_sys), // System clock at 28.375160 MHz
-//     .reset          (~reset_n), // Reset signal
-//     .button1        (p1_controls[15]|p2_controls[15]), // First button input
-//     .button2        (p1_controls[14]|p2_controls[14]), // Second button input
-//     .detection_done (detection_done) // Output signal when both buttons are pressed for 2 seconds
-// );
+// Pocket video output (the OSD is already in the encoder input)
+assign video_rgb = video_rgb_reg;
+assign video_hs  = video_hs_i_reg;
+assign video_vs  = video_vs_i_reg;
+assign video_de  = video_de_reg;
 
-// always @(posedge clk_sys) begin
-// 	if (detection_done) begin
-// 		// Cada vez que se detecta la pulsación, se cambia la salida del OSD
-// 		analogizer_osd_out <= ~analogizer_osd_out; 
-// 	end
-// end
-
-
-
-
-wire [23:0] video_rgb_osd;
-wire 		video_hs_osd;
-wire 		video_vs_osd;
-wire 		video_hb_osd;
-wire 		video_vb_osd;
-wire 		video_de_osd;
-
-osd osd
-(
-	.clk_sys	(clk_114), //clk_sys
-
-	.io_osd		(io_osd),
-	.io_strobe	(io_strobe),
-	.io_din		(io_din),
-	.clk_video	(analogizer_osd_out ? clk_114 : video_rgb_clock),
-	.din		(analogizer_osd_out ? {r,g,b} : video_rgb_reg),
-	.hb_in		(analogizer_osd_out ? ~hde : 1'b0),
-	.vb_in		(analogizer_osd_out ? ~vde : 1'b0),
-	.hs_in		(analogizer_osd_out ? ~hs : video_hs_i_reg),
-	.vs_in		(analogizer_osd_out ? ~vs : video_vs_i_reg),
-	.de_in		(analogizer_osd_out ? ANALOGIZER_DE : video_de_reg),
-	.ce_pix_wire(analogizer_osd_out ? ce_pix_scandoubler : ce_pix),
-
-	.dout		(video_rgb_osd),
-	.hs_out		(video_hs_osd),
-	.vs_out		(video_vs_osd),
-	.hb_out     (video_hb_osd), //only used by Analogizer
-	.vb_out	    (video_vb_osd), //only used by Analogizer
-	.de_out		(video_de_osd)
-);
-
-
-// osd osd
-// (
-// 	.clk_sys		(clk_sys),
-
-// 	.io_osd		(io_osd),
-// 	.io_strobe	(io_strobe),
-// 	.io_din		(io_din),
-// 	.clk_video	(video_rgb_clock),
-// 	.din			(video_rgb_reg),
-// 	.hs_in		(video_hs_i_reg),
-// 	.vs_in		(video_vs_i_reg),
-// 	.de_in		(video_de_reg),
-// 	.ce_pix_wire(ce_pix),
-
-// 	.dout			(video_rgb),
-// 	.hs_out		(video_hs),
-// 	.vs_out		(video_vs),
-// 	.de_out		(video_de)
-// );
-
-// //Pocket video output
-assign video_rgb = ~analogizer_osd_out ? video_rgb_osd : video_rgb_reg;
-assign video_hs  = ~analogizer_osd_out ? video_hs_osd  : video_hs_i_reg;
-assign video_vs  = ~analogizer_osd_out ? video_vs_osd  : video_vs_i_reg;
-assign video_de  = ~analogizer_osd_out ? video_de_osd  : video_de_reg;
-
-
-// assign video_rgb = video_rgb_reg;
-// assign video_hs  = video_hs_i_reg;
-// assign video_vs  = video_vs_i_reg;
-// assign video_de  = video_de_reg;
-
-// //Analogizer video output
-assign video_rgb_analogizer = analogizer_osd_out ? video_rgb_osd : {r,g,b};
-assign video_hs_analogizer  = analogizer_osd_out ? video_hs_osd  : ~hs;
-assign video_vs_analogizer  = analogizer_osd_out ? video_vs_osd  : ~vs;                
-assign ANALOGIZER_DE2       = analogizer_osd_out ? video_de_osd  : ANALOGIZER_DE;       
-assign video_hb_analogizer  = analogizer_osd_out ? video_hb_osd  : ~hde;      
-assign video_vb_analogizer  = analogizer_osd_out ? video_vb_osd  : ~vde;               
-// //end of OSD switcher
+// Analogizer video output, with the OSD
+assign video_rgb_analogizer = osd_rgb;
+assign video_hs_analogizer  = osd_hs;
+assign video_vs_analogizer  = osd_vs;
+assign ANALOGIZER_DE2       = osd_de;
+assign video_hb_analogizer  = osd_hb;
+assign video_vb_analogizer  = osd_vb;
 
 
 
@@ -1672,6 +1631,7 @@ wire  [3:0] snac_cont_assignment;
 wire  [3:0] analogizer_video_type;
 wire        pocket_blank_screen;
 wire        analogizer_osd_out;
+wire        snac_kbd_caps;      // Caps Lock state from snac_ps2_minimig (keyboard LED)
 
 // Y/C encoder parameters (only consumed by the VIDEO_YC_ONLY bitstream; harmless otherwise).
 // PAL/NTSC chroma phase increments adjusted for the 113.500640 MHz video clock (clk_114).
@@ -1768,6 +1728,7 @@ openFPGA_Pocket_Analogizer #(
 	//debug
 	.o_stb                    (),
 	//PS/2 keyboard (scan codes) and mouse (decoded packets)
+	.i_kbd_caps               (snac_kbd_caps),
 	.o_ps2_code_new           (ps2_code_new),
 	.o_ps2_code               (ps2_code),
 	.o_mouse_valid            (snac_mouse_valid),
@@ -1808,6 +1769,7 @@ snac_ps2_minimig snac_ps2 (
 	.mm_type      (mm_kbd_mouse_type),
 	.mm_data      (mm_kbd_mouse_data),
 	.mm_btn       (mm_mouse_buttons),
+	.kbd_caps     (snac_kbd_caps),
 	.snac_km_on   (snac_km_on),
 	.snac_mouse_on(snac_mouse_on)
 );

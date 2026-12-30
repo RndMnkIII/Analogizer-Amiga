@@ -23,6 +23,7 @@ module tb;
     wire       mm_level; wire [1:0] mm_type; wire [7:0] mm_data; wire [2:0] mm_btn;
     wire       km_on, mouse_on;
 
+    wire kbd_caps;
     snac_ps2_minimig #(.TICK(400), .MAXSTEP(12), .CLAMP(64), .GAP(8)) dut (
         .clk_sys(clk_sys), .rst(rst), .clk_in(clk_in), .snac_type(snac_type),
         .kbd_new(kbd_new), .kbd_code(kbd_code),
@@ -30,7 +31,7 @@ module tb;
         .mouse_dy(mouse_dy), .mouse_dz(mouse_dz), .mouse_ready(mouse_ready),
         .hps_level(hps_level), .hps_type(hps_type), .hps_data(hps_data), .hps_btn(hps_btn),
         .mm_level(mm_level), .mm_type(mm_type), .mm_data(mm_data), .mm_btn(mm_btn),
-        .snac_km_on(km_on), .snac_mouse_on(mouse_on));
+        .kbd_caps(kbd_caps), .snac_km_on(km_on), .snac_mouse_on(mouse_on));
 
     //---------------------------------------------------------- Minimig model
     // exactly the counter logic of userio.v (type 0/1/wheel) + key capture
@@ -112,6 +113,20 @@ module tb;
         expect_ev(base+12,2,8'h66);
         if (evn != base+13) begin errors = errors + 1; $display("FAIL: keyboard produced %0d events, expected 13", evn-base); end
         $display("    %0d keyboard events", evn-base);
+
+        // Caps Lock: toggles on each press (typematic and releases ignored)
+        // press: on -> 62; release: nothing; typematic: nothing; press: off -> E2
+        base = evn;
+        if (kbd_caps !== 1'b0) fail("caps should start off");
+        ps2(8'h58); ps2(8'h58); ps2(8'h58); ps2(8'hF0); ps2(8'h58);  // press, 2 typematic, release
+        wait_sys(100);
+        if (kbd_caps !== 1'b1) fail("caps should be on after the first press");
+        ps2(8'h58); ps2(8'hF0); ps2(8'h58);                          // press, release
+        wait_sys(100);
+        if (kbd_caps !== 1'b0) fail("caps should be off after the second press");
+        expect_ev(base+0,2,8'h62); expect_ev(base+1,2,8'hE2);
+        if (evn != base+2) begin errors = errors + 1; $display("FAIL: caps lock produced %0d events, expected 2", evn-base); end
+        $display("    caps lock: %0d events", evn-base);
 
         // keyboard ignored when SNAC type is not K&M
         snac_type = 5'h02; wait_sys(10); base = evn;

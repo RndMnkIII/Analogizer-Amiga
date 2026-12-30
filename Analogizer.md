@@ -45,7 +45,7 @@ address `0xF7000000`), written with the Analogizer Toolbox / Configurator. One
 |---------|---------|
 | `[4:0]` | SNAC type (table below) |
 | `[9:6]` | Pad assignment: 0 SNAC P1 -> Pocket P1, 1 SNAC P1 -> Pocket P2, 2 P1->P1 and P2->P2, 3 swapped |
-| `[13:10]` | Video: 0 RGBS, 1 RGsB, 2 YPbPr (RGB core); 3 Y/C NTSC, 4 Y/C PAL (YC core). Launch the core that matches the video output; 5-9 (SVGA) are not built. In the YC core, 3/4 picks the chroma standard (PAL60 emerges from PAL chroma on a 60 Hz raster) |
+| `[13:10]` | Video (RGB core): 0 RGBS, 1 RGsB, 2 YPbPr (15 kHz); 5 SVGA, 6 SVGA + 25 % scanlines, 7 SVGA + 50 % scanlines (31 kHz line doubler / native pass-through). Video (YC core): 3 Y/C NTSC, 4 Y/C PAL — 3/4 picks the chroma standard (PAL60 emerges from PAL chroma on a 60 Hz raster). Launch the core that matches the video output |
 | `[14]`  | Blank the Pocket screen |
 | `[15]`  | OSD also on the analog output |
 
@@ -88,13 +88,23 @@ port 2.
   keyboards behave alike. Typematic repeats are filtered (the Amiga does its own
   repeat), Pause/Break and Print Screen are ignored, left/right Ctrl share the
   Amiga Ctrl key, the left/right Windows keys are the left/right Amiga keys.
+* **Caps Lock** works like on an Amiga keyboard: each press toggles the lock
+  (the Amiga gets 62 when it turns on and E2 when it turns off).
+* **Keyboard LEDs**: the core sends the PS/2 "set LEDs" command (ED) to the
+  keyboard: Caps Lock follows the lock, Num Lock stays on (the Amiga keypad always
+  types numbers, so the Num Lock key does nothing), Scroll Lock stays off. It is
+  sent at start-up, when the keyboard is plugged in or resets, and on every Caps
+  Lock change. While the command drives the lines the mouse is held (inhibited)
+  and the chained pad is not read, for about 3 ms.
 * **Mouse**: counts are passed 1:1 and rate limited to 12 counts per axis per 2 ms
   (same as the firmware, so a fast flick cannot alias in the Amiga's
   once-per-frame counter). While a PS/2 mouse is present the dock mouse movement is
   ignored (its buttons still work) and the pointer continues from where the dock
   mouse left it. The wheel is delivered to the scroll register.
-* The Pocket menu (OSD) is still driven by the Pocket buttons / dock keyboard;
-  the SNAC keyboard only types into the Amiga.
+* The Pocket menu is still driven by the Pocket buttons / dock keyboard;
+  the SNAC keyboard only types into the Amiga. In the branch
+  `analogizer-without-osd-and-cpu-fix` the on-screen display (virtual keyboard)
+  is removed.
 
 ## Build
 
@@ -114,3 +124,34 @@ the SD card with `pack.sh`. SignalTap is disabled in `ap_core.qsf`.
   adjust after trying a real mouse.
 * Wheel direction and a PS/2 keyboard with Spanish layout keys (`<>`, `ñ`, `ç`)
   follow the firmware's HID table and need a check on real hardware.
+
+## Branch `cache-fix`: two-step read hit in the CPU cache
+
+`cpu_cache_new.v` (the MiSTer CPU cache) compared the tags and selected the data
+of the hit way in the same clk_114 cycle (tag RAM -> compare -> 4-way mux ->
+`cpu_dat_r`), which did not meet 113.5 MHz on the Pocket's Cyclone V (speed
+grade 8). In this branch `READ` compares the tags and registers which way hit,
+and the new state `READ2` takes the data from that way and acknowledges.
+
+* A read hit takes one more clk_114 cycle (8.8 ns). Misses, line fills, writes,
+  snoops and cache clears are unchanged.
+* The chipset (video, copper, blitter, audio, disk DMA) does not use this cache.
+  In 68000 mode only Fast RAM goes through it; in 68020 mode also Chip RAM and
+  Kickstart with the turbo options.
+* `sim/cpu_cache/run.sh` runs the original and the modified cache on the same
+  random sequence of reads, writes, snoops (also during reads), inhibited reads
+  and cache clears, with frequent tag conflicts, and checks both against a
+  reference memory (5 seeds of 20000 operations each, also in CI).
+
+## Branch `osd-crt`: OSD on both screens, SVGA output
+
+* The OSD (menu / virtual keyboard) runs on clk_114 only and is overlaid once on
+  the Amiga picture: it is shown on the Pocket screen/Dock and on the Analogizer.
+* SVGA (video types 5/6/7): `linedbl_sd.sv`, a plain line doubler (no HQ2x):
+  each line is stored once (2 x 2048 x 26 bits) and output twice at double rate,
+  with 0/25/50 % scanlines on the second copy. Interlaced modes are doubled field
+  by field (bob). PAL gives 31.25 kHz / 50 Hz: not every VGA monitor takes 50 Hz.
+* Native 31 kHz Amiga modes (productivity, multiscan, DblPAL, DblNTSC) are
+  detected from the line length and passed through without doubling or
+  scanlines; the doubler comes back after 4 lines of 15 kHz.
+* Tests: `sim/linedbl/run.sh`.

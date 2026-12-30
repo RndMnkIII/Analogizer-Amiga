@@ -140,6 +140,7 @@ module openFPGA_Pocket_Analogizer #(parameter MASTER_CLK_FREQ=50_000_000, parame
 	output  wire            cart_tran_pin31_dir,
     output wire o_stb,
 	//PS/2 Keyboard SNAC interface decoded
+    input  wire       i_kbd_caps,       // Caps Lock state -> PS/2 keyboard LED
     output wire       o_ps2_code_new,
     output wire [7:0] o_ps2_code,
      //PS/2 Mouse SNAC interface decoded
@@ -266,6 +267,7 @@ assign analogizer_osd_out        = analogizer_osd_out2;
     	.o_stb(o_stb),
 
 		//PS/2 Keyboard SNAC: scancodes
+		.i_kbd_caps(i_kbd_caps),
 		.o_ps2_code_new(o_ps2_code_new),
 		.o_ps2_code(o_ps2_code),
 
@@ -354,6 +356,14 @@ end
 				VsyncOut = YPbPr_sync; //to DAC SYNC pin, SWITCH SOG ON
 				BLANKnOut = 1'b1; //ADV7123 needs this
 			end
+			4'h5, 4'h6, 4'h7, 4'h8, 4'h9: begin //SVGA 31 kHz (line doubler, or pass-through if already 31 kHz)
+				Rout = SD_R[7:2];
+				Gout = SD_G[7:2];
+				Bout = SD_B[7:2];
+				HsyncOut = ~SD_HS;            // VGA: negative syncs
+				VsyncOut = ~SD_VS;
+				BLANKnOut = SD_DE;
+			end
 `endif
 			default: begin
 				Rout = 6'h0;
@@ -391,6 +401,33 @@ end
 	);
 `else
 	//YPbPr matrix (component video)
+	//-----------------------------------------------------------------
+	// SVGA: minimal line doubler with scanlines (5: none, 6: 25 %, 7+: 50 %)
+	//-----------------------------------------------------------------
+	wire [7:0] SD_R, SD_G, SD_B;
+	wire       SD_HS, SD_VS, SD_DE, SD_NATIVE31;
+	reg  [1:0] sd_scanlines;
+	always @(posedge i_clk)
+		sd_scanlines <= (analogizer_video_type == 4'h5) ? 2'd0 :
+		                (analogizer_video_type == 4'h6) ? 2'd1 : 2'd2;
+
+	linedbl_sd #(.NATIVE_CLKS(MASTER_CLK_FREQ / 21000)) svga_sd
+	(
+		.clk       (i_clk),
+		.ce_in     (CE),
+		.din       ({R_fix, G_fix, B_fix}),
+		.hs_in     (HS),
+		.vs_in     (VS),
+		.hbl_in    (HBL),
+		.vbl_in    (VBL),
+		.scanlines (sd_scanlines),
+		.dout      ({SD_R, SD_G, SD_B}),
+		.hs_out    (SD_HS),
+		.vs_out    (SD_VS),
+		.de_out    (SD_DE),
+		.native31  (SD_NATIVE31)
+	);
+
 	wire YPbPr_sync, YPbPr_blank;
 	vga_out ybpr_video
 	(
