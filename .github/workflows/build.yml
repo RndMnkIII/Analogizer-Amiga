@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main, analogizer, analogizer-v2, two-core-video, integrate-upstream]
+    branches: [main, analogizer, analogizer-v2, two-core-video, integrate-upstream, integrate-all]
     tags: ['v*']
     paths-ignore: ['**.md']
   pull_request:
