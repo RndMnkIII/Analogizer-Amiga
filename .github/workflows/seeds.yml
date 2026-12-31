@@ -13,7 +13,7 @@ on:
         default: full
         options: [full, yc]
   push:
-    branches: [analogizer-v2]
+    branches: [main]
     paths: ['seeds.trigger']
 
 permissions:

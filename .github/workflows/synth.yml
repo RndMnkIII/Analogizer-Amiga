@@ -6,7 +6,7 @@ name: Synth report
 # synth.trigger in a push to analogizer-v2, or by hand.
 on:
   push:
-    branches: [analogizer-v2]
+    branches: [main]
     paths: ['synth.trigger']
   workflow_dispatch:
 
